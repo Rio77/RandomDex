@@ -713,61 +713,6 @@ pub fn AndroidModal() -> impl IntoView {
 }
 
 #[component]
-pub fn SettingsModal() -> impl IntoView {
-    let state = expect_context::<AppState>();
-
-    view! {
-        <Show when=move || state.settings_open.get()>
-            <div class="modal-backdrop" on:click=move |_| state.settings_open.set(false)>
-                <div class="modal-card" on:click=move |ev| ev.stop_propagation()>
-                    <div class="modal-head">
-                        <h3>{move || t(state.lang.get(), "Imágenes Yu-Gi-Oh! (Cloudflare R2)", "Yu-Gi-Oh! Images (Cloudflare R2)")}</h3>
-                        <button class="mini-btn" on:click=move |_| state.settings_open.set(false)>
-                            {move || t(state.lang.get(), "Cerrar", "Close")}
-                        </button>
-                    </div>
-                    <div class="modal-body">
-                        <p style="margin:0;color:var(--text-muted);font-size:0.84rem;line-height:1.5;">
-                            {move || t(
-                                state.lang.get(),
-                                "YGOPRODeck prohíbe hacer hotlinking directo. Este Worker cachea cada carta bajo demanda en tu bucket gratuito de Cloudflare R2.",
-                                "YGOPRODeck prohibits direct hotlinking. This Worker caches each card on demand in your free Cloudflare R2 bucket.",
-                            )}
-                        </p>
-
-                        <div class="field-group">
-                            <label>{move || t(state.lang.get(), "URL base de tu Cloudflare R2 Worker", "Cloudflare R2 Worker base URL")}</label>
-                            <input
-                                class="search-input-lg"
-                                type="url"
-                                placeholder="https://randomdex-ygo-proxy.tu-subdominio.workers.dev"
-                                prop:value=move || state.ygo_base_url.get()
-                                on:input=move |ev| state.ygo_base_url.set(event_target_value(&ev))
-                            />
-                        </div>
-
-                        <label class="checkbox-row">
-                            <input
-                                type="checkbox"
-                                prop:checked=move || state.ygo_allow_direct_preview.get()
-                                on:change=move |ev| {
-                                    state.ygo_allow_direct_preview.set(event_target_checked(&ev));
-                                }
-                            />
-                            <span>{move || t(
-                                state.lang.get(),
-                                "Vista previa local temporal directa (NO usar en producción pública)",
-                                "Temporary direct local preview (DO NOT use in public production)",
-                            )}</span>
-                        </label>
-                    </div>
-                </div>
-            </div>
-        </Show>
-    }
-}
-
-#[component]
 pub fn SavedModal() -> impl IntoView {
     let state = expect_context::<AppState>();
 

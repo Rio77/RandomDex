@@ -16,17 +16,31 @@ pub fn FranchiseIcon(franchise: Franchise) -> impl IntoView {
         }
         .into_any(),
         Franchise::Digimon => view! {
-            <svg class="franchise-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="14.5" y="1" width="3.4" height="4.2" rx="1.2" fill="#e2e8f0" stroke="#0f172a" stroke-width="1" />
-                <rect x="2" y="9.2" width="2.4" height="6.8" rx="1.2" fill="#0284c7" stroke="#e0f2fe" stroke-width="0.9" />
-                <rect x="19.6" y="9.2" width="2.4" height="6.8" rx="1.2" fill="#0284c7" stroke="#e0f2fe" stroke-width="0.9" />
-                <rect x="3.8" y="4.2" width="16.4" height="17.2" rx="6.2" fill="#0ea5e9" stroke="#f0f9ff" stroke-width="1.2" />
-                <rect x="6.3" y="6.8" width="11.4" height="8.2" rx="1.6" fill="#0f172a" stroke="#7dd3fc" stroke-width="1.1" />
-                <rect x="7.6" y="8" width="8.8" height="5.8" rx="0.8" fill="#bae6fd" />
-                <path d="M9.8 11h1.6m1.4-1.6v3.2m-1.6-1.6h3.2" stroke="#0369a1" stroke-width="1" stroke-linecap="round" opacity="0.65" />
-                <circle cx="8.4" cy="18.1" r="1.4" fill="#f8fafc" stroke="#0369a1" stroke-width="0.8" />
-                <circle cx="12.2" cy="18.1" r="1.4" fill="#f8fafc" stroke="#0369a1" stroke-width="0.8" />
-                <circle cx="15.8" cy="18.1" r="1.4" fill="#facc15" stroke="#854d0e" stroke-width="0.8" />
+            <svg class="franchise-icon digivice-icon" viewBox="0 0 36 32" aria-hidden="true">
+                // Angled top-left stub antenna
+                <path d="M9.6 7.4 7.8 4.4a1.3 1.3 0 0 1 2.2-1.4l2 3.1Z" fill="#f8fafc" stroke="#0284c7" stroke-width="0.9" stroke-linejoin="round" />
+                // Outer Digivice silhouette with top/bottom notches & rounded sides
+                <path
+                    d="M11.6 6.2 h2.6 v1.4 h2.2 v-1.4 h3.2 v1.4 h2.2 v-1.4 h2.6 c1.8 0 3.2 1.2 4.2 2.4 c2.4 0.5 3.6 2.1 3.6 4.4 v6 c0 2.3-1.2 3.9-3.6 4.4 c-1 1.2-2.4 2.4-4.2 2.4 h-2.6 v-1.4 h-2.2 v1.4 h-3.2 v-1.4 h-2.2 v1.4 h-2.6 c-1.8 0-3.2-1.2-4.2-2.4 c-2.4-0.5-3.6-2.1-3.6-4.4 v-6 c0-2.3 1.2-3.9 3.6-4.4 c1-1.2 2.4-2.4 4.2-2.4 Z"
+                    fill="#ffffff"
+                    stroke="#0284c7"
+                    stroke-width="1.2"
+                    stroke-linejoin="round"
+                />
+                // Circular inner bezel ring
+                <circle cx="18" cy="16" r="8.2" fill="none" stroke="#0284c7" stroke-width="1.2" />
+                // Left side notch bar & single round button
+                <line x1="3.8" y1="16" x2="6.9" y2="16" stroke="#0284c7" stroke-width="1.2" />
+                <circle cx="8.8" cy="16" r="2.2" fill="#ffffff" stroke="#0284c7" stroke-width="1.2" />
+                <circle cx="8.8" cy="16" r="1.2" fill="#bae6fd" />
+                // Right side notch bars & two stacked oval buttons
+                <line x1="28.3" y1="13" x2="32.1" y2="13" stroke="#0284c7" stroke-width="1.15" />
+                <line x1="28.3" y1="19" x2="32.1" y2="19" stroke="#0284c7" stroke-width="1.15" />
+                <ellipse cx="26.6" cy="13" rx="2.1" ry="1.5" fill="#ffffff" stroke="#0284c7" stroke-width="1.15" />
+                <ellipse cx="26.6" cy="19" rx="2.1" ry="1.5" fill="#ffffff" stroke="#0284c7" stroke-width="1.15" />
+                // Clean empty rounded-square center screen (no emblem inside)
+                <rect x="13.5" y="11.5" width="9" height="9" rx="2.2" fill="#bae6fd" stroke="#0284c7" stroke-width="1.05" />
+                <rect x="14.6" y="12.6" width="6.8" height="6.8" rx="1.4" fill="#e0f2fe" opacity="0.85" />
             </svg>
         }
         .into_any(),

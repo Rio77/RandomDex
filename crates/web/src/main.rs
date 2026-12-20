@@ -8,10 +8,7 @@ use components::{
     blueprint::BlueprintPanel,
     header::StudioHeader,
     inspector::CreatureInspector,
-    modals::{
-        AndroidModal, FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal,
-        SettingsModal,
-    },
+    modals::{AndroidModal, FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal},
     roller::RollerStage,
 };
 use i18n::t;
@@ -25,6 +22,17 @@ fn App() -> impl IntoView {
     let state = AppState::new();
     provide_context(state);
     state.init_on_mount();
+
+    let filled_count = move || {
+        state
+            .blueprint
+            .get()
+            .slots
+            .iter()
+            .filter(|s| s.creature_id.is_some())
+            .count()
+    };
+    let has_filled = move || filled_count() > 0;
 
     // Global keyboard shortcuts
     Effect::new(move |_| {
@@ -48,12 +56,17 @@ fn App() -> impl IntoView {
                     state.lightbox.set(None);
                 } else if state.gallery_open.get_untracked() {
                     state.gallery_open.set(false);
-                } else {
+                } else if state.search_open.get_untracked()
+                    || state.filter_open.get_untracked()
+                    || state.saved_open.get_untracked()
+                    || state.android_modal_open.get_untracked()
+                {
                     state.search_open.set(false);
                     state.filter_open.set(false);
-                    state.settings_open.set(false);
                     state.saved_open.set(false);
                     state.android_modal_open.set(false);
+                } else if state.blueprint_open.get_untracked() {
+                    state.blueprint_open.set(false);
                 }
                 return;
             }
@@ -78,7 +91,6 @@ fn App() -> impl IntoView {
                 && key == " "
                 && !state.search_open.get_untracked()
                 && !state.filter_open.get_untracked()
-                && !state.settings_open.get_untracked()
                 && !state.saved_open.get_untracked()
                 && !state.gallery_open.get_untracked()
                 && !state.android_modal_open.get_untracked()
@@ -111,6 +123,19 @@ fn App() -> impl IntoView {
         <div class="app-shell">
             <StudioHeader />
 
+            <Show when=move || !state.is_android_app>
+                <div class="floating-app-bar">
+                    <button
+                        class="floating-download-btn"
+                        title=move || t(state.lang.get(), "Descargar app Android (.apk)", "Download Android app (.apk)")
+                        on:click=move |_| state.android_modal_open.set(true)
+                    >
+                        <span>"📱"</span>
+                        <span>{move || t(state.lang.get(), "Descargar app", "Download app")}</span>
+                    </button>
+                </div>
+            </Show>
+
             <Show when=move || state.loading_progress.get() < 100 && state.load_error.get().is_none()>
                 <div class="status-banner">
                     <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
@@ -135,25 +160,49 @@ fn App() -> impl IntoView {
                 </div>
             </Show>
 
-            <main
-                class="studio-grid"
-                class:expanded=move || state.blueprint_open.get()
-                class:collapsed=move || !state.blueprint_open.get()
-            >
+            <main class="studio-grid collapsed">
                 <section class="stage-column">
                     <RollerStage />
                     <CreatureInspector />
                 </section>
-                <Show when=move || state.blueprint_open.get()>
-                    <aside>
-                        <BlueprintPanel />
-                    </aside>
-                </Show>
             </main>
+
+            // Docked right-edge toggle handle for the slide-out Assemblies drawer
+            <Show when=move || !state.blueprint_open.get()>
+                <button
+                    class="assemblies-edge-tab"
+                    aria-label=move || t(state.lang.get(), "Abrir Ensambles", "Open Assemblies")
+                    on:click=move |_| state.blueprint_open.set(true)
+                >
+                    <span class="edge-chevron">"‹"</span>
+                    <span class="edge-icon">"🧩"</span>
+                    <span class="edge-label">
+                        {move || t(state.lang.get(), "Ensambles", "Assemblies")}
+                    </span>
+                    <Show when=has_filled>
+                        <span class="edge-count">{filled_count}</span>
+                    </Show>
+                </button>
+            </Show>
+
+            // Slide-out right drawer backdrop & panel
+            <Show when=move || state.blueprint_open.get()>
+                <div
+                    class="drawer-backdrop"
+                    on:click=move |_| state.blueprint_open.set(false)
+                ></div>
+            </Show>
+
+            <aside
+                class="assemblies-drawer"
+                class:open=move || state.blueprint_open.get()
+                aria-hidden=move || (!state.blueprint_open.get()).to_string()
+            >
+                <BlueprintPanel />
+            </aside>
 
             <SearchModal />
             <FilterModal />
-            <SettingsModal />
             <SavedModal />
             <GalleryModal />
             <AndroidModal />

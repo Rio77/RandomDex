@@ -8,28 +8,22 @@ use randomdex_core::Franchise;
 pub fn StudioHeader() -> impl IntoView {
     let state = expect_context::<AppState>();
 
-    let filled_count = move || {
-        state
-            .blueprint
-            .get()
-            .slots
-            .iter()
-            .filter(|s| s.creature_id.is_some())
-            .count()
-    };
-
     let filter_count = move || state.filter.get().active_filter_count();
     let has_filters = move || filter_count() > 0;
 
     view! {
         <header class="studio-header">
-            <div class="brand">
+            <a
+                href="./"
+                class="brand brand-link"
+                title=move || t(state.lang.get(), "Ir a la página principal", "Go to home page")
+            >
                 <img src="Img/Logo.png" alt="RandomDex Logo" class="brand-logo" />
                 <div class="brand-title">
                     <span>"RandomDex"</span>
                     <span class="version-pill">"V2 · RUST"</span>
                 </div>
-            </div>
+            </a>
 
             <nav class="franchise-bar" aria-label=move || t(state.lang.get(), "Universos activos", "Active universes")>
                 {Franchise::ALL
@@ -104,40 +98,17 @@ pub fn StudioHeader() -> impl IntoView {
                     }}
                 </button>
                 <button
-                    class="icon-btn"
-                    class:toggled=move || state.blueprint_open.get()
-                    title=move || t(
-                        state.lang.get(),
-                        "Mostrar u ocultar el panel de Ensambles",
-                        "Show or hide the Assemblies panel",
-                    )
-                    on:click=move |_| state.blueprint_open.update(|v| *v = !*v)
-                >
-                    {move || {
-                        let n = filled_count();
-                        let base = t(state.lang.get(), "🧩 Ensambles", "🧩 Assemblies");
-                        if n > 0 { format!("{base} ({n})") } else { base.to_string() }
-                    }}
-                </button>
-                <button
-                    class="icon-btn"
-                    title=move || t(state.lang.get(), "Descargar app Android (.apk)", "Download Android app (.apk)")
-                    on:click=move |_| state.android_modal_open.set(true)
-                >
-                    "📱 Android"
-                </button>
-                <button
                     class="icon-btn lang-toggle-btn"
+                    aria-label=move || t(state.lang.get(), "Idioma: Español. Cambiar a Inglés", "Language: English. Switch to Spanish")
                     title=move || t(state.lang.get(), "Switch to English (US)", "Cambiar a Español (AR)")
                     on:click=move |_| state.lang.update(|l| *l = l.toggle())
                 >
-                    <span class="lang-flag-wrap" class:active=move || state.lang.get() == Language::Es>
+                    <Show
+                        when=move || state.lang.get() == Language::Es
+                        fallback=move || view! { <FlagUs /> }
+                    >
                         <FlagAr />
-                    </span>
-                    <span class="lang-sep">"/"</span>
-                    <span class="lang-flag-wrap" class:active=move || state.lang.get() == Language::En>
-                        <FlagUs />
-                    </span>
+                    </Show>
                 </button>
                 <button
                     class="icon-btn"
@@ -154,13 +125,6 @@ pub fn StudioHeader() -> impl IntoView {
                     on:click=move |_| state.turbo_mode.update(|v| *v = !*v)
                 >
                     "⚡"
-                </button>
-                <button
-                    class="icon-btn"
-                    title=move || t(state.lang.get(), "Configuración Cloudflare R2 (Yu-Gi-Oh!)", "Cloudflare R2 Settings (Yu-Gi-Oh!)")
-                    on:click=move |_| state.settings_open.set(true)
-                >
-                    "☁ R2"
                 </button>
             </div>
         </header>

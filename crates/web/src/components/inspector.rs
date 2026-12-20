@@ -193,13 +193,10 @@ pub fn CreatureInspector() -> impl IntoView {
                                             <p>
                                                 {t(
                                                     lang,
-                                                    "Configura tu URL de Cloudflare R2 para cargar las cartas sin hacer hotlinking a YGOPRODeck.",
-                                                    "Configure your Cloudflare R2 URL to load card artwork without hotlinking YGOPRODeck.",
+                                                    "Imagen temporalmente no disponible.",
+                                                    "Artwork temporarily unavailable.",
                                                 )}
                                             </p>
-                                            <button class="btn-secondary" on:click=move |_| state.settings_open.set(true)>
-                                                {t(lang, "☁ Configurar R2", "☁ Configure R2")}
-                                            </button>
                                         </div>
                                     }.into_any(),
                                 }}

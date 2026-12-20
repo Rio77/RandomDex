@@ -43,7 +43,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                         title=move || t(state.lang.get(), "Ocultar panel de Ensambles", "Hide Assemblies panel")
                         on:click=move |_| state.blueprint_open.set(false)
                     >
-                        "✕"
+                        "›"
                     </button>
                 </div>
 

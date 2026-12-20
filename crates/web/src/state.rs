@@ -21,6 +21,7 @@ const KEY_YGO_DIRECT: &str = "randomdex_v2_ygo_direct";
 const KEY_AUDIO: &str = "randomdex_v2_audio";
 const KEY_TURBO: &str = "randomdex_v2_turbo";
 const KEY_LANG: &str = "randomdex_v2_lang";
+const DEFAULT_YGO_R2_URL: &str = "https://randomdex-ygo-proxy.r2-ygo-proxy.workers.dev";
 
 #[derive(Debug, Clone, Deserialize)]
 struct AppConfig {
@@ -78,10 +79,10 @@ pub struct AppState {
 
     pub search_open: RwSignal<bool>,
     pub filter_open: RwSignal<bool>,
-    pub settings_open: RwSignal<bool>,
     pub saved_open: RwSignal<bool>,
     pub gallery_open: RwSignal<bool>,
     pub android_modal_open: RwSignal<bool>,
+    pub is_android_app: bool,
     pub lightbox: RwSignal<Option<LightboxState>>,
     pub toast: RwSignal<Option<String>>,
 }
@@ -108,11 +109,17 @@ impl AppState {
 
         let saved_list = LocalStorage::get::<Vec<SavedBlueprint>>(KEY_SAVED).unwrap_or_default();
         let initial_filter = LocalStorage::get::<RollFilter>(KEY_FILTER).unwrap_or_default();
-        let ygo_url = LocalStorage::get::<String>(KEY_YGO_URL).unwrap_or_default();
+        let stored_ygo_url = LocalStorage::get::<String>(KEY_YGO_URL).unwrap_or_default();
+        let ygo_url = if stored_ygo_url.trim().is_empty() {
+            DEFAULT_YGO_R2_URL.to_string()
+        } else {
+            stored_ygo_url
+        };
         let ygo_direct = LocalStorage::get::<bool>(KEY_YGO_DIRECT).unwrap_or(false);
         let audio = LocalStorage::get::<bool>(KEY_AUDIO).unwrap_or(true);
         let turbo = LocalStorage::get::<bool>(KEY_TURBO).unwrap_or(false);
         let lang = LocalStorage::get::<Language>(KEY_LANG).unwrap_or(Language::Es);
+        let is_android_app = detect_android_app();
 
         let state = Self {
             lang: RwSignal::new(lang),
@@ -145,10 +152,10 @@ impl AppState {
             ygo_allow_direct_preview: RwSignal::new(ygo_direct),
             search_open: RwSignal::new(false),
             filter_open: RwSignal::new(false),
-            settings_open: RwSignal::new(false),
             saved_open: RwSignal::new(false),
             gallery_open: RwSignal::new(false),
             android_modal_open: RwSignal::new(false),
+            is_android_app,
             lightbox: RwSignal::new(None),
             toast: RwSignal::new(None),
         };
@@ -713,5 +720,20 @@ fn prefers_reduced_motion() -> bool {
     web_sys::window()
         .and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok().flatten())
         .map(|m| m.matches())
+        .unwrap_or(false)
+}
+
+fn detect_android_app() -> bool {
+    let Some(win) = web_sys::window() else {
+        return false;
+    };
+    if let Ok(bridge) = js_sys::Reflect::get(&win, &"AndroidBridge".into()) {
+        if !bridge.is_undefined() && !bridge.is_null() {
+            return true;
+        }
+    }
+    win.location()
+        .hostname()
+        .map(|h| h == "app.fuku3d.tech" || h == "appassets.androidplatform.net")
         .unwrap_or(false)
 }
