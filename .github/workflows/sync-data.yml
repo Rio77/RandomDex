@@ -1,0 +1,37 @@
+name: Sync RandomDex V2 Catalogs
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Every Monday at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run randomdex-sync for all 5 franchises
+        run: cargo run --release -p randomdex-sync -- --out public/data
+
+      - name: Commit updated JSON catalogs if changed
+        run: |
+          if [ -n "$(git status --porcelain public/data)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/data
+            git commit -m "chore(data): sync all 5 franchise catalogs"
+            git push
+          else
+            echo "No catalog changes detected."
+          fi

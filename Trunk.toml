@@ -1,0 +1,13 @@
+[build]
+target = "index.html"
+dist = "dist"
+public_url = "/"
+
+[watch]
+watch = ["crates/web/src", "crates/core/src", "styles", "index.html"]
+ignore = ["public/data", "dist", "target"]
+
+[serve]
+addresses = ["127.0.0.1"]
+port = 8080
+open = false

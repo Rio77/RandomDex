@@ -1,0 +1,16 @@
+[package]
+name = "randomdex-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+wasm = ["getrandom/js"]
+
+[dependencies]
+base64 = "0.22"
+getrandom = { version = "0.2" }
+rand = { version = "0.8", features = ["small_rng"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,51 @@
+[package]
+name = "randomdex-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gloo-net = "0.6"
+gloo-storage = "0.3"
+gloo-timers = { version = "0.3", features = ["futures"] }
+js-sys = "0.3"
+leptos = { version = "0.7", features = ["csr"] }
+randomdex-core = { path = "../core", features = ["wasm"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "AudioContext",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioParam",
+    "BaseAudioContext",
+    "Blob",
+    "CanvasRenderingContext2d",
+    "CssStyleDeclaration",
+    "DataTransfer",
+    "Document",
+    "DomTokenList",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "GainNode",
+    "HtmlAnchorElement",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "HtmlImageElement",
+    "HtmlInputElement",
+    "ImageData",
+    "KeyboardEvent",
+    "Location",
+    "MediaQueryList",
+    "Navigator",
+    "OscillatorNode",
+    "OscillatorType",
+    "Storage",
+    "Url",
+    "Window",
+    "Clipboard",
+] }

@@ -1,0 +1,243 @@
+use crate::state::{AppState, ReelPhase};
+use leptos::prelude::*;
+
+const CARD_STRIDE: i32 = 118; // 108px fixed card width + 10px gap
+const HALF_CARD: i32 = 54; // 108px / 2
+const LOOP_PAD: usize = 5; // Seamless visual wrap buffer on both ends
+
+#[component]
+pub fn RollerStage() -> impl IntoView {
+    let state = expect_context::<AppState>();
+
+    let target_label = move || {
+        let bp = state.blueprint.get();
+        if let Some(idx) = state.target_slot.get() {
+            bp.slots
+                .get(idx)
+                .map(|s| format!("Objetivo: {}", s.label))
+                .unwrap_or_else(|| "Siguiente slot libre".to_string())
+        } else if let Some(idx) = bp.first_empty_unlocked_index() {
+            bp.slots
+                .get(idx)
+                .map(|s| format!("Auto: {}", s.label))
+                .unwrap_or_else(|| "Sin slot libre".to_string())
+        } else {
+            "Todos los slots ocupados".to_string()
+        }
+    };
+
+    let track_style = move || {
+        let len = state.reel_items.get().len() as i32;
+        let pad = if len > LOOP_PAD as i32 {
+            LOOP_PAD as i32
+        } else {
+            0
+        };
+        let shifted = state.reel_shifted.get();
+        let winner_pos = state.reel_winner_pos.get() as i32;
+        let browse = state.reel_browse_offset.get();
+        let real_center = if shifted && len > 0 {
+            (winner_pos + browse).rem_euclid(len)
+        } else {
+            0
+        };
+        let visual_center = real_center + pad;
+        let px = visual_center * CARD_STRIDE + HALF_CARD;
+        format!("transform: translateX(-{px}px);")
+    };
+
+    let ready = move || !state.creatures.get().is_empty();
+    let is_rolling = move || state.reel_phase.get() == ReelPhase::Rolling;
+    let can_browse = move || !is_rolling() && state.reel_items.get().len() > 1;
+
+    let scroll_reel = move |delta: i32| {
+        let len = state.reel_items.get_untracked().len() as i32;
+        let winner = state.reel_winner_pos.get_untracked() as i32;
+        if len <= 1 {
+            return;
+        }
+        state.reel_browse_offset.update(|off| {
+            let cur = (winner + *off).rem_euclid(len);
+            let next = (cur + delta).rem_euclid(len);
+            *off = next - winner;
+        });
+    };
+
+    view! {
+        <section class="panel roller-card">
+            <div class="roller-top">
+                <Show
+                    when=move || state.blueprint_open.get()
+                    fallback=move || view! {
+                        <div class="target-badge">
+                            <span>"🎰"</span>
+                            <strong>"Modo Libre"</strong>
+                        </div>
+                    }
+                >
+                    <div class="target-badge">
+                        <span>"🎯"</span>
+                        <strong>{target_label}</strong>
+                        <Show when=move || state.target_slot.get().is_some()>
+                            <button
+                                class="slot-icon-btn"
+                                title="Volver a selección automática"
+                                on:click=move |_| state.target_slot.set(None)
+                            >
+                                "✕"
+                            </button>
+                        </Show>
+                    </div>
+                </Show>
+
+                <div class="roller-buttons">
+                    <Show when=is_rolling>
+                        <button class="btn-secondary" on:click=move |_| state.skip_roll()>
+                            "⏭ Saltar"
+                        </button>
+                    </Show>
+                    <Show when=move || state.blueprint_open.get()>
+                        <button
+                            class="btn-secondary"
+                            disabled=move || !ready() || is_rolling() || state.is_batch_rolling.get()
+                            on:click=move |_| state.batch_roll_unlocked(true)
+                            title="Rellena automáticamente los slots vacíos del ensamble actual"
+                        >
+                            "✨ Completar"
+                        </button>
+                    </Show>
+                    <button
+                        class="btn-primary"
+                        disabled=move || !ready() || is_rolling() || state.is_batch_rolling.get()
+                        on:click=move |_| state.trigger_roll(state.target_slot.get_untracked())
+                    >
+                        {move || if is_rolling() { "🎰 SORTEANDO..." } else { "🎲 SORTEAR (Espacio)" }}
+                    </button>
+                </div>
+            </div>
+
+            <div class="reel-viewport">
+                <div class="reel-pointer"></div>
+
+                <Show when=can_browse>
+                    <button
+                        class="reel-nav reel-nav-left"
+                        title="Ver opciones anteriores de la ruleta (bucle)"
+                        on:click=move |_| scroll_reel(-2)
+                    >
+                        "‹"
+                    </button>
+                    <button
+                        class="reel-nav reel-nav-right"
+                        title="Ver siguientes opciones de la ruleta (bucle)"
+                        on:click=move |_| scroll_reel(2)
+                    >
+                        "›"
+                    </button>
+                </Show>
+
+                <Show
+                    when=move || !state.reel_items.get().is_empty()
+                    fallback=move || view! {
+                        <div class="reel-placeholder">
+                            "Pulsa «SORTEAR» o usa Ctrl+K para explorar los 5 universos"
+                        </div>
+                    }
+                >
+                    <div
+                        class="reel-track"
+                        class:animating=move || state.reel_shifted.get() && is_rolling()
+                        class:browsing=move || !is_rolling() && state.reel_shifted.get()
+                        style=track_style
+                    >
+                        {move || {
+                            let items = state.reel_items.get();
+                            let len = items.len();
+                            let selected_pos = state.selected_reel_pos.get();
+                            let winner_pos = state.reel_winner_pos.get();
+                            let all = state.creatures.get();
+                            let ygo_base = state.ygo_base_url.get();
+                            let ygo_direct = state.ygo_allow_direct_preview.get();
+                            let phase = state.reel_phase.get();
+                            let clickable = phase != ReelPhase::Rolling;
+
+                            // Build visual order with seamless wrap-around padding on both ends
+                            let mut visual_order: Vec<(usize, usize)> = Vec::with_capacity(len + LOOP_PAD * 2);
+                            if len > LOOP_PAD {
+                                for p in (len - LOOP_PAD)..len {
+                                    visual_order.push((p, items[p]));
+                                }
+                            }
+                            for (p, &c_idx) in items.iter().enumerate() {
+                                visual_order.push((p, c_idx));
+                            }
+                            if len > LOOP_PAD {
+                                for p in 0..LOOP_PAD {
+                                    visual_order.push((p, items[p]));
+                                }
+                            }
+
+                            visual_order
+                                .into_iter()
+                                .filter_map(|(pos, c_idx)| {
+                                    let c = all.get(c_idx)?.clone();
+                                    let is_selected = phase == ReelPhase::Revealing
+                                        && selected_pos.unwrap_or(winner_pos) == pos;
+                                    let is_original_winner =
+                                        phase == ReelPhase::Revealing && pos == winner_pos;
+                                    let img_url = c.resolve_image_url(&ygo_base, false, ygo_direct);
+                                    let accent = c.franchise.accent_color();
+                                    let badge = c.franchise.short_badge();
+                                    let cname = c.name.clone();
+                                    let cid = c.id.clone();
+                                    let cname_pick = c.name.clone();
+
+                                    Some(view! {
+                                        <button
+                                            type="button"
+                                            class="reel-card"
+                                            class:winner=is_selected
+                                            class:original-winner=is_original_winner && !is_selected
+                                            class:clickable=clickable
+                                            style=format!("--card-accent:{accent}")
+                                            title=if clickable {
+                                                format!("Clic para elegir: {cname}")
+                                            } else {
+                                                cname.clone()
+                                            }
+                                            on:click=move |_| {
+                                                if clickable {
+                                                    state.pick_reel_option(
+                                                        pos,
+                                                        cid.clone(),
+                                                        cname_pick.clone(),
+                                                    );
+                                                }
+                                            }
+                                        >
+                                            {match img_url {
+                                                Some(src) => view! {
+                                                    <img src=src alt=cname.clone() loading="eager" />
+                                                }.into_any(),
+                                                None => view! {
+                                                    <div class="reel-card-monogram">{badge}</div>
+                                                }.into_any(),
+                                            }}
+                                            <div class="reel-card-name">{cname.clone()}</div>
+                                        </button>
+                                    })
+                                })
+                                .collect_view()
+                        }}
+                    </div>
+                </Show>
+            </div>
+
+            <Show when=can_browse>
+                <div class="reel-hint">
+                    "💡 Haz clic en cualquier otra carta de la ruleta o recórrela en bucle con ‹ ›."
+                </div>
+            </Show>
+        </section>
+    }
+}

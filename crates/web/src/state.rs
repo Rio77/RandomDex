@@ -1,0 +1,658 @@
+use crate::audio;
+use gloo_net::http::Request;
+use gloo_storage::{LocalStorage, Storage};
+use gloo_timers::future::TimeoutFuture;
+use leptos::prelude::*;
+use randomdex_core::{
+    filter_creatures, generate_random_seed, Blueprint, BlueprintTemplate, CatalogManifest,
+    Creature, Franchise, FranchiseDetails, GalleryImage, RollFilter, SavedBlueprint, SeededRoller,
+};
+use serde::Deserialize;
+use std::collections::HashMap;
+use wasm_bindgen_futures::spawn_local;
+
+const KEY_BLUEPRINT: &str = "randomdex_v2_blueprint";
+const KEY_BLUEPRINT_TABS: &str = "randomdex_v2_blueprint_tabs";
+const KEY_SAVED: &str = "randomdex_v2_saved";
+const KEY_FILTER: &str = "randomdex_v2_filter";
+const KEY_YGO_URL: &str = "randomdex_v2_ygo_base_url";
+const KEY_YGO_DIRECT: &str = "randomdex_v2_ygo_direct";
+const KEY_AUDIO: &str = "randomdex_v2_audio";
+const KEY_TURBO: &str = "randomdex_v2_turbo";
+
+#[derive(Debug, Clone, Deserialize)]
+struct AppConfig {
+    #[serde(rename = "ygoImageBaseUrl", default)]
+    ygo_image_base_url: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReelPhase {
+    Idle,
+    Rolling,
+    Revealing,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LightboxState {
+    pub images: Vec<GalleryImage>,
+    pub index: usize,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct AppState {
+    pub creatures: RwSignal<Vec<Creature>>,
+    pub id_to_idx: RwSignal<HashMap<String, usize>>,
+    pub manifest: RwSignal<Option<CatalogManifest>>,
+    pub loading_progress: RwSignal<u8>,
+    pub load_error: RwSignal<Option<String>>,
+
+    pub filter: RwSignal<RollFilter>,
+    pub blueprint_open: RwSignal<bool>,
+    pub blueprint: RwSignal<Blueprint>,
+    pub blueprint_tabs: RwSignal<HashMap<BlueprintTemplate, Blueprint>>,
+    pub saved_blueprints: RwSignal<Vec<SavedBlueprint>>,
+    pub target_slot: RwSignal<Option<usize>>,
+
+    pub current_id: RwSignal<Option<String>>,
+    pub use_secondary_img: RwSignal<bool>,
+    pub reveal_nonce: RwSignal<u64>,
+
+    pub reel_phase: RwSignal<ReelPhase>,
+    pub reel_items: RwSignal<Vec<usize>>,
+    pub reel_winner_pos: RwSignal<usize>,
+    pub reel_shifted: RwSignal<bool>,
+    pub reel_browse_offset: RwSignal<i32>,
+    pub selected_reel_pos: RwSignal<Option<usize>>,
+    pub last_rolled_slot: RwSignal<Option<usize>>,
+    pub roll_token: RwSignal<u64>,
+    pub is_batch_rolling: RwSignal<bool>,
+
+    pub audio_enabled: RwSignal<bool>,
+    pub turbo_mode: RwSignal<bool>,
+    pub ygo_base_url: RwSignal<String>,
+    pub ygo_allow_direct_preview: RwSignal<bool>,
+
+    pub search_open: RwSignal<bool>,
+    pub filter_open: RwSignal<bool>,
+    pub settings_open: RwSignal<bool>,
+    pub saved_open: RwSignal<bool>,
+    pub gallery_open: RwSignal<bool>,
+    pub lightbox: RwSignal<Option<LightboxState>>,
+    pub toast: RwSignal<Option<String>>,
+}
+
+impl AppState {
+    pub fn new() -> Self {
+        let shared_bp = read_blueprint_from_hash();
+        let open_bp_initially = shared_bp.is_some();
+
+        let initial_bp = shared_bp
+            .or_else(|| LocalStorage::get::<Blueprint>(KEY_BLUEPRINT).ok())
+            .unwrap_or_else(|| {
+                Blueprint::from_template(BlueprintTemplate::ClassicAnatomy, generate_random_seed())
+            });
+
+        let mut tabs_map = LocalStorage::get::<HashMap<BlueprintTemplate, Blueprint>>(KEY_BLUEPRINT_TABS)
+            .unwrap_or_default();
+        tabs_map
+            .entry(initial_bp.template)
+            .or_insert_with(|| initial_bp.clone());
+        // Always ensure every template slot exists lazily on switch without losing saved state
+        if open_bp_initially {
+            tabs_map.insert(initial_bp.template, initial_bp.clone());
+        }
+
+        let saved_list = LocalStorage::get::<Vec<SavedBlueprint>>(KEY_SAVED).unwrap_or_default();
+        let initial_filter = LocalStorage::get::<RollFilter>(KEY_FILTER).unwrap_or_default();
+        let ygo_url = LocalStorage::get::<String>(KEY_YGO_URL).unwrap_or_default();
+        let ygo_direct = LocalStorage::get::<bool>(KEY_YGO_DIRECT).unwrap_or(false);
+        let audio = LocalStorage::get::<bool>(KEY_AUDIO).unwrap_or(true);
+        let turbo = LocalStorage::get::<bool>(KEY_TURBO).unwrap_or(false);
+
+        let state = Self {
+            creatures: RwSignal::new(Vec::new()),
+            id_to_idx: RwSignal::new(HashMap::new()),
+            manifest: RwSignal::new(None),
+            loading_progress: RwSignal::new(0),
+            load_error: RwSignal::new(None),
+            filter: RwSignal::new(initial_filter),
+            blueprint_open: RwSignal::new(open_bp_initially),
+            blueprint: RwSignal::new(initial_bp),
+            blueprint_tabs: RwSignal::new(tabs_map),
+            saved_blueprints: RwSignal::new(saved_list),
+            target_slot: RwSignal::new(None),
+            current_id: RwSignal::new(None),
+            use_secondary_img: RwSignal::new(false),
+            reveal_nonce: RwSignal::new(0),
+            reel_phase: RwSignal::new(ReelPhase::Idle),
+            reel_items: RwSignal::new(Vec::new()),
+            reel_winner_pos: RwSignal::new(20),
+            reel_shifted: RwSignal::new(false),
+            reel_browse_offset: RwSignal::new(0),
+            selected_reel_pos: RwSignal::new(None),
+            last_rolled_slot: RwSignal::new(None),
+            roll_token: RwSignal::new(0),
+            is_batch_rolling: RwSignal::new(false),
+            audio_enabled: RwSignal::new(audio),
+            turbo_mode: RwSignal::new(turbo),
+            ygo_base_url: RwSignal::new(ygo_url),
+            ygo_allow_direct_preview: RwSignal::new(ygo_direct),
+            search_open: RwSignal::new(false),
+            filter_open: RwSignal::new(false),
+            settings_open: RwSignal::new(false),
+            saved_open: RwSignal::new(false),
+            gallery_open: RwSignal::new(false),
+            lightbox: RwSignal::new(None),
+            toast: RwSignal::new(None),
+        };
+
+        // Persist key state changes automatically
+        Effect::new(move |_| {
+            let bp = state.blueprint.get();
+            let _ = LocalStorage::set(KEY_BLUEPRINT, &bp);
+            state.blueprint_tabs.update(|tabs| {
+                tabs.insert(bp.template, bp);
+            });
+        });
+        Effect::new(move |_| {
+            let _ = LocalStorage::set(KEY_BLUEPRINT_TABS, state.blueprint_tabs.get());
+        });
+        Effect::new(move |_| {
+            let _ = LocalStorage::set(KEY_SAVED, state.saved_blueprints.get());
+        });
+        Effect::new(move |_| {
+            let _ = LocalStorage::set(KEY_FILTER, state.filter.get());
+        });
+        Effect::new(move |_| {
+            let _ = LocalStorage::set(KEY_YGO_URL, state.ygo_base_url.get());
+        });
+        Effect::new(move |_| {
+            let _ = LocalStorage::set(KEY_YGO_DIRECT, state.ygo_allow_direct_preview.get());
+        });
+        Effect::new(move |_| {
+            let _ = LocalStorage::set(KEY_AUDIO, state.audio_enabled.get());
+        });
+        Effect::new(move |_| {
+            let _ = LocalStorage::set(KEY_TURBO, state.turbo_mode.get());
+        });
+
+        state
+    }
+
+    pub fn init_on_mount(self) {
+        spawn_local(async move {
+            if let Ok(resp) = Request::get("config.json").send().await {
+                if resp.ok() {
+                    if let Ok(cfg) = resp.json::<AppConfig>().await {
+                        if self.ygo_base_url.get_untracked().trim().is_empty()
+                            && !cfg.ygo_image_base_url.trim().is_empty()
+                        {
+                            self.ygo_base_url.set(cfg.ygo_image_base_url);
+                        }
+                    }
+                }
+            }
+
+            let manifest_resp = match Request::get("data/manifest.json").send().await {
+                Ok(r) if r.ok() => r,
+                Ok(r) => {
+                    self.load_error.set(Some(format!(
+                        "No se pudo cargar data/manifest.json (HTTP {}). Ejecuta randomdex-sync.",
+                        r.status()
+                    )));
+                    return;
+                }
+                Err(e) => {
+                    self.load_error
+                        .set(Some(format!("Error de red al cargar manifest.json: {e}")));
+                    return;
+                }
+            };
+
+            let manifest = match manifest_resp.json::<CatalogManifest>().await {
+                Ok(m) => m,
+                Err(e) => {
+                    self.load_error
+                        .set(Some(format!("manifest.json inválido: {e}")));
+                    return;
+                }
+            };
+            self.manifest.set(Some(manifest));
+
+            let mut all_creatures: Vec<Creature> = Vec::new();
+            let mut failed_any = Vec::new();
+            let total_files = Franchise::ALL.len();
+
+            for (i, franchise) in Franchise::ALL.iter().enumerate() {
+                let path = franchise.data_file();
+                match Request::get(path).send().await {
+                    Ok(resp) if resp.ok() => match resp.json::<Vec<Creature>>().await {
+                        Ok(mut list) => all_creatures.append(&mut list),
+                        Err(e) => failed_any.push(format!("{} ({e})", franchise.display_name())),
+                    },
+                    _ => failed_any.push(franchise.display_name().to_string()),
+                }
+                let pct = (((i + 1) * 100) / total_files) as u8;
+                self.loading_progress.set(pct);
+            }
+
+            let mut map = HashMap::with_capacity(all_creatures.len());
+            for (idx, c) in all_creatures.iter().enumerate() {
+                map.insert(c.id.clone(), idx);
+            }
+            self.id_to_idx.set(map);
+            self.creatures.set(all_creatures);
+            self.loading_progress.set(100);
+
+            if !failed_any.is_empty() {
+                self.load_error.set(Some(format!(
+                    "Algunos catálogos no se pudieron cargar: {}",
+                    failed_any.join(", ")
+                )));
+            }
+        });
+    }
+
+    /// Switches Blueprint template tab while preserving every tab's state in the session.
+    pub fn switch_template(&self, target: BlueprintTemplate) {
+        let current = self.blueprint.get_untracked();
+        if current.template == target {
+            return;
+        }
+        let mut next_bp = None;
+        self.blueprint_tabs.update(|tabs| {
+            tabs.insert(current.template, current.clone());
+            next_bp = tabs.get(&target).cloned();
+        });
+        let loaded = next_bp.unwrap_or_else(|| Blueprint::from_template(target, generate_random_seed()));
+        self.blueprint.set(loaded);
+        self.target_slot.set(None);
+        self.last_rolled_slot.set(None);
+    }
+
+    pub fn open_single_lightbox(&self, url: String, label: String) {
+        self.lightbox.set(Some(LightboxState {
+            images: vec![GalleryImage { label, url }],
+            index: 0,
+        }));
+    }
+
+    pub fn open_gallery_lightbox(&self, images: Vec<GalleryImage>, index: usize) {
+        if images.is_empty() {
+            return;
+        }
+        let safe_idx = index.min(images.len() - 1);
+        self.lightbox.set(Some(LightboxState {
+            images,
+            index: safe_idx,
+        }));
+    }
+
+    pub fn step_lightbox(&self, delta: isize) {
+        self.lightbox.update(|opt| {
+            if let Some(lb) = opt.as_mut() {
+                if lb.images.len() > 1 {
+                    let len = lb.images.len() as isize;
+                    lb.index = ((lb.index as isize + delta).rem_euclid(len)) as usize;
+                }
+            }
+        });
+    }
+
+    pub fn current_creature(&self) -> Option<Creature> {
+        let id = self.current_id.get()?;
+        let map = self.id_to_idx.get();
+        let idx = *map.get(&id)?;
+        let list = self.creatures.get();
+        list.get(idx).cloned()
+    }
+
+    pub fn get_creature_by_id(&self, id: &str) -> Option<Creature> {
+        let idx = *self.id_to_idx.get().get(id)?;
+        self.creatures.get().get(idx).cloned()
+    }
+
+    pub fn inspect_creature(&self, id: String) {
+        self.current_id.set(Some(id));
+        self.use_secondary_img.set(false);
+        self.reveal_nonce.update(|n| *n += 1);
+        self.reel_phase.set(ReelPhase::Revealing);
+    }
+
+    pub fn pick_reel_option(&self, pos: usize, creature_id: String, creature_name: String) {
+        if self.reel_phase.get_untracked() == ReelPhase::Rolling {
+            return;
+        }
+        self.selected_reel_pos.set(Some(pos));
+        self.inspect_creature(creature_id.clone());
+
+        if self.blueprint_open.get_untracked() {
+            if let Some(slot_idx) = self.last_rolled_slot.get_untracked() {
+                let mut updated = false;
+                self.blueprint.update(|bp| {
+                    if let Some(slot) = bp.slots.get_mut(slot_idx) {
+                        if !slot.locked {
+                            slot.creature_id = Some(creature_id);
+                            updated = true;
+                        }
+                    }
+                });
+                if updated {
+                    self.show_toast(format!("Cambiado a «{creature_name}» desde la ruleta"));
+                    return;
+                }
+            }
+        }
+        self.show_toast(format!("Mostrando «{creature_name}»"));
+    }
+
+    pub fn assign_creature_to_slot(&self, slot_idx: usize, creature_id: String) {
+        self.blueprint.update(|bp| {
+            if let Some(slot) = bp.slots.get_mut(slot_idx) {
+                slot.creature_id = Some(creature_id);
+            }
+        });
+        if let Some(name) = self
+            .blueprint
+            .get_untracked()
+            .slots
+            .get(slot_idx)
+            .map(|s| s.label.clone())
+        {
+            self.show_toast(format!("Asignado a «{name}»"));
+        }
+    }
+
+    pub fn send_medabot_parts_to_mecha(&self, creature: &Creature) {
+        let FranchiseDetails::Medabots {
+            head,
+            right_arm,
+            left_arm,
+            legs,
+            leg_type,
+            ..
+        } = &creature.details
+        else {
+            return;
+        };
+
+        // Preserve the currently active blueprint tab first
+        let prev = self.blueprint.get_untracked();
+        self.blueprint_tabs.update(|tabs| {
+            tabs.insert(prev.template, prev);
+        });
+
+        let mut bp = Blueprint::from_template(BlueprintTemplate::MedabotMecha, generate_random_seed());
+        bp.name = format!("{} (Base Mecha)", creature.name);
+        let notes = [
+            head.clone().unwrap_or_default(),
+            right_arm.clone().unwrap_or_default(),
+            left_arm.clone().unwrap_or_default(),
+            match (legs.as_deref(), leg_type.as_deref()) {
+                (Some(l), Some(t)) => format!("{l} · {t}"),
+                (Some(l), None) => l.to_string(),
+                _ => String::new(),
+            },
+            creature.alt_name.clone().unwrap_or_default(),
+        ];
+        for (i, slot) in bp.slots.iter_mut().enumerate() {
+            slot.creature_id = Some(creature.id.clone());
+            slot.note = notes.get(i).cloned().unwrap_or_default();
+        }
+        self.blueprint.set(bp);
+        self.blueprint_open.set(true);
+        self.target_slot.set(None);
+        self.show_toast("4 piezas enviadas al Ensamble Medabot".to_string());
+    }
+
+    pub fn show_toast(&self, msg: String) {
+        let toast_sig = self.toast;
+        toast_sig.set(Some(msg.clone()));
+        spawn_local(async move {
+            TimeoutFuture::new(2600).await;
+            if toast_sig.get_untracked().as_deref() == Some(msg.as_str()) {
+                toast_sig.set(None);
+            }
+        });
+    }
+
+    pub fn skip_roll(&self) {
+        if self.reel_phase.get_untracked() != ReelPhase::Rolling {
+            return;
+        }
+        let token = self.roll_token.get_untracked() + 1;
+        self.roll_token.set(token);
+        let winner_pos = self.reel_winner_pos.get_untracked();
+        if let Some(&winner_idx) = self.reel_items.get_untracked().get(winner_pos) {
+            let list = self.creatures.get_untracked();
+            if let Some(winner) = list.get(winner_idx) {
+                let wid = winner.id.clone();
+                let assign_slot = if self.blueprint_open.get_untracked() {
+                    self.target_slot
+                        .get_untracked()
+                        .or_else(|| self.blueprint.get_untracked().first_empty_unlocked_index())
+                } else {
+                    None
+                };
+                self.reel_shifted.set(true);
+                self.reel_browse_offset.set(0);
+                self.selected_reel_pos.set(Some(winner_pos));
+                self.last_rolled_slot.set(assign_slot);
+                self.current_id.set(Some(wid.clone()));
+                self.use_secondary_img.set(false);
+                self.reveal_nonce.update(|n| *n += 1);
+                self.reel_phase.set(ReelPhase::Revealing);
+                if let Some(slot_idx) = assign_slot {
+                    self.assign_slot_silent(slot_idx, wid);
+                }
+            }
+        }
+    }
+
+    pub fn trigger_roll(self, explicit_slot: Option<usize>) {
+        let creatures = self.creatures.get_untracked();
+        if creatures.is_empty() {
+            return;
+        }
+
+        let bp_open = self.blueprint_open.get_untracked();
+        let mut filter = self.filter.get_untracked();
+        if bp_open && filter.avoid_duplicates {
+            filter.exclude_ids = self.blueprint.get_untracked().assigned_ids();
+        }
+        let candidates = filter_creatures(&creatures, &filter);
+        if candidates.is_empty() {
+            self.show_toast("Ninguna criatura coincide con los filtros actuales".into());
+            return;
+        }
+
+        let mut roller = SeededRoller::from_entropy();
+        let Some(winner_idx) = roller.pick_weighted_index(&creatures, &candidates, &filter) else {
+            return;
+        };
+        let winner = creatures[winner_idx].clone();
+        let resolved_slot = if bp_open {
+            explicit_slot.or_else(|| self.blueprint.get_untracked().first_empty_unlocked_index())
+        } else {
+            None
+        };
+
+        let instant = self.turbo_mode.get_untracked() || prefers_reduced_motion();
+        let token = self.roll_token.get_untracked() + 1;
+        self.roll_token.set(token);
+        self.reel_browse_offset.set(0);
+
+        if instant {
+            self.reel_items.set(vec![winner_idx]);
+            self.reel_winner_pos.set(0);
+            self.reel_shifted.set(true);
+            self.selected_reel_pos.set(Some(0));
+            self.last_rolled_slot.set(resolved_slot);
+            self.current_id.set(Some(winner.id.clone()));
+            self.use_secondary_img.set(false);
+            self.reveal_nonce.update(|n| *n += 1);
+            self.reel_phase.set(ReelPhase::Revealing);
+            audio::play_reveal_chime(self.audio_enabled.get_untracked(), winner.franchise);
+            if let Some(slot_idx) = resolved_slot {
+                self.assign_slot_silent(slot_idx, winner.id);
+            }
+            return;
+        }
+
+        let reel_count = 41usize;
+        let landing_pos = 20usize;
+        let reel =
+            roller.build_weighted_reel(&creatures, &candidates, &filter, winner_idx, reel_count, landing_pos);
+        self.reel_shifted.set(false);
+        self.selected_reel_pos.set(None);
+        self.reel_items.set(reel);
+        self.reel_winner_pos.set(landing_pos);
+        self.reel_phase.set(ReelPhase::Rolling);
+        audio::play_reel_ticks(self.audio_enabled.get_untracked(), 2100.0);
+
+        let wid = winner.id;
+        let w_franchise = winner.franchise;
+
+        spawn_local(async move {
+            TimeoutFuture::new(35).await;
+            if self.roll_token.get_untracked() != token {
+                return;
+            }
+            self.reel_shifted.set(true);
+
+            TimeoutFuture::new(2200).await;
+            if self.roll_token.get_untracked() != token {
+                return;
+            }
+            self.selected_reel_pos.set(Some(landing_pos));
+            self.last_rolled_slot.set(resolved_slot);
+            self.current_id.set(Some(wid.clone()));
+            self.use_secondary_img.set(false);
+            self.reveal_nonce.update(|n| *n += 1);
+            self.reel_phase.set(ReelPhase::Revealing);
+            audio::play_reveal_chime(self.audio_enabled.get_untracked(), w_franchise);
+            if let Some(slot_idx) = resolved_slot {
+                self.assign_slot_silent(slot_idx, wid);
+            }
+        });
+    }
+
+    pub fn batch_roll_unlocked(self, only_empty: bool) {
+        if self.is_batch_rolling.get_untracked() {
+            return;
+        }
+        let creatures = self.creatures.get_untracked();
+        if creatures.is_empty() {
+            return;
+        }
+
+        let indices: Vec<usize> = self
+            .blueprint
+            .get_untracked()
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| {
+                if !s.locked && (!only_empty || s.creature_id.is_none()) {
+                    Some(i)
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        if indices.is_empty() {
+            self.show_toast("No hay slots desbloqueados para completar".into());
+            return;
+        }
+
+        self.is_batch_rolling.set(true);
+        let delay = if self.turbo_mode.get_untracked() || prefers_reduced_motion() {
+            40
+        } else {
+            190
+        };
+
+        spawn_local(async move {
+            let mut roller = SeededRoller::from_entropy();
+            let mut last_f = None;
+            for slot_idx in indices {
+                let mut filter = self.filter.get_untracked();
+                if filter.avoid_duplicates {
+                    filter.exclude_ids = self.blueprint.get_untracked().assigned_ids();
+                }
+                let candidates = filter_creatures(&creatures, &filter);
+                if let Some(w_idx) = roller.pick_weighted_index(&creatures, &candidates, &filter) {
+                    let c = &creatures[w_idx];
+                    self.assign_slot_silent(slot_idx, c.id.clone());
+                    self.current_id.set(Some(c.id.clone()));
+                    self.use_secondary_img.set(false);
+                    self.reveal_nonce.update(|n| *n += 1);
+                    self.reel_phase.set(ReelPhase::Revealing);
+                    last_f = Some(c.franchise);
+                }
+                TimeoutFuture::new(delay).await;
+            }
+            if let Some(f) = last_f {
+                audio::play_reveal_chime(self.audio_enabled.get_untracked(), f);
+            }
+            self.is_batch_rolling.set(false);
+            self.show_toast("¡Ensamble completado!".into());
+        });
+    }
+
+    fn assign_slot_silent(&self, slot_idx: usize, creature_id: String) {
+        self.blueprint.update(|bp| {
+            if let Some(slot) = bp.slots.get_mut(slot_idx) {
+                if !slot.locked {
+                    slot.creature_id = Some(creature_id);
+                }
+            }
+        });
+    }
+
+    pub fn save_current_blueprint(&self) {
+        let bp = self.blueprint.get_untracked();
+        let entry = SavedBlueprint {
+            id: format!("bp-{}", generate_random_seed()),
+            saved_at: js_sys::Date::new_0()
+                .to_locale_date_string("es-ES", &js_sys::Object::new())
+                .into(),
+            blueprint: bp,
+        };
+        self.saved_blueprints.update(|list| list.insert(0, entry));
+        self.show_toast("Proyecto guardado en localStorage".into());
+    }
+
+    pub fn share_blueprint_url(&self) {
+        let bp = self.blueprint.get_untracked();
+        let Ok(encoded) = bp.encode_url_safe() else {
+            self.show_toast("No se pudo codificar el Blueprint".into());
+            return;
+        };
+        let Some(win) = web_sys::window() else { return };
+        let origin = win.location().origin().unwrap_or_default();
+        let path = win.location().pathname().unwrap_or_else(|_| "/".into());
+        let url = format!("{origin}{path}#/forge?b={encoded}");
+        let _ = win.location().set_hash(&format!("#/forge?b={encoded}"));
+
+        let clipboard = win.navigator().clipboard();
+        let _ = clipboard.write_text(&url);
+        self.show_toast("Enlace compartible copiado al portapapeles".into());
+    }
+}
+
+fn read_blueprint_from_hash() -> Option<Blueprint> {
+    let hash = web_sys::window()?.location().hash().ok()?;
+    let encoded = hash.split("?b=").nth(1)?;
+    let encoded = encoded.split('&').next().unwrap_or(encoded);
+    Blueprint::decode_url_safe(encoded).ok()
+}
+
+fn prefers_reduced_motion() -> bool {
+    web_sys::window()
+        .and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok().flatten())
+        .map(|m| m.matches())
+        .unwrap_or(false)
+}

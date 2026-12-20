@@ -1,0 +1,157 @@
+mod audio;
+mod components;
+mod exporter;
+mod state;
+
+use components::{
+    blueprint::BlueprintPanel,
+    header::StudioHeader,
+    inspector::CreatureInspector,
+    modals::{FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal, SettingsModal},
+    roller::RollerStage,
+};
+use leptos::prelude::*;
+use state::AppState;
+use wasm_bindgen::closure::Closure;
+use wasm_bindgen::JsCast;
+
+#[component]
+fn App() -> impl IntoView {
+    let state = AppState::new();
+    provide_context(state);
+    state.init_on_mount();
+
+    // Global keyboard shortcuts: Ctrl+K (or /) Search, Escape close modals, Arrows in lightbox, Space roll
+    Effect::new(move |_| {
+        let Some(win) = web_sys::window() else { return };
+        let cb = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |ev: web_sys::KeyboardEvent| {
+            let key = ev.key();
+            let target_tag = ev
+                .target()
+                .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+                .map(|el| el.tag_name().to_lowercase())
+                .unwrap_or_default();
+            let is_typing = matches!(target_tag.as_str(), "input" | "textarea" | "select");
+
+            if (ev.ctrl_key() || ev.meta_key()) && key.eq_ignore_ascii_case("k") {
+                ev.prevent_default();
+                state.search_open.set(true);
+                return;
+            }
+            if key == "Escape" {
+                if state.lightbox.get_untracked().is_some() {
+                    state.lightbox.set(None);
+                } else if state.gallery_open.get_untracked() {
+                    state.gallery_open.set(false);
+                } else {
+                    state.search_open.set(false);
+                    state.filter_open.set(false);
+                    state.settings_open.set(false);
+                    state.saved_open.set(false);
+                }
+                return;
+            }
+            if state.lightbox.get_untracked().is_some() {
+                if key == "ArrowRight" {
+                    ev.prevent_default();
+                    state.step_lightbox(1);
+                    return;
+                }
+                if key == "ArrowLeft" {
+                    ev.prevent_default();
+                    state.step_lightbox(-1);
+                    return;
+                }
+            }
+            if !is_typing && key == "/" && !state.search_open.get_untracked() {
+                ev.prevent_default();
+                state.search_open.set(true);
+                return;
+            }
+            if !is_typing
+                && key == " "
+                && !state.search_open.get_untracked()
+                && !state.filter_open.get_untracked()
+                && !state.settings_open.get_untracked()
+                && !state.saved_open.get_untracked()
+                && !state.gallery_open.get_untracked()
+                && state.lightbox.get_untracked().is_none()
+            {
+                ev.prevent_default();
+                state.trigger_roll(state.target_slot.get_untracked());
+            }
+        });
+        let _ = win.add_event_listener_with_callback("keydown", cb.as_ref().unchecked_ref());
+        cb.forget();
+    });
+
+    // Dynamic franchise accent color on :root
+    Effect::new(move |_| {
+        let accent = state
+            .current_creature()
+            .map(|c| c.franchise.accent_color().to_string())
+            .unwrap_or_else(|| "#38bdf8".to_string());
+        if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+            if let Some(root) = doc.document_element() {
+                if let Ok(html_el) = root.dyn_into::<web_sys::HtmlElement>() {
+                    let _ = html_el.style().set_property("--accent", &accent);
+                }
+            }
+        }
+    });
+
+    view! {
+        <div class="app-shell">
+            <StudioHeader />
+
+            <Show when=move || state.loading_progress.get() < 100 && state.load_error.get().is_none()>
+                <div class="status-banner">
+                    <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+                        <span>{move || format!("Cargando catálogos ({}%)...", state.loading_progress.get())}</span>
+                        <div class="progress-track">
+                            <div class="progress-fill" style=move || format!("width:{}%", state.loading_progress.get())></div>
+                        </div>
+                    </div>
+                </div>
+            </Show>
+
+            <Show when=move || state.load_error.get().is_some()>
+                <div class="status-banner error">
+                    <span>{move || state.load_error.get().unwrap_or_default()}</span>
+                    <button class="mini-btn" on:click=move |_| state.load_error.set(None)>"Cerrar"</button>
+                </div>
+            </Show>
+
+            <main
+                class="studio-grid"
+                class:expanded=move || state.blueprint_open.get()
+                class:collapsed=move || !state.blueprint_open.get()
+            >
+                <section class="stage-column">
+                    <RollerStage />
+                    <CreatureInspector />
+                </section>
+                <Show when=move || state.blueprint_open.get()>
+                    <aside>
+                        <BlueprintPanel />
+                    </aside>
+                </Show>
+            </main>
+
+            <SearchModal />
+            <FilterModal />
+            <SettingsModal />
+            <SavedModal />
+            <GalleryModal />
+            <LightboxModal />
+
+            <Show when=move || state.toast.get().is_some()>
+                <div class="toast">{move || state.toast.get().unwrap_or_default()}</div>
+            </Show>
+        </div>
+    }
+}
+
+fn main() {
+    leptos::mount::mount_to_body(App);
+}
