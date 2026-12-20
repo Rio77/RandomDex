@@ -5,6 +5,8 @@ const MAX_IMAGE_BYTES = 512 * 1024; // 500 KB max guard
 const ALLOWED_HOSTNAMES = new Set([
   "fuku3d.tech",
   "www.fuku3d.tech",
+  "app.fuku3d.tech",
+  "appassets.androidplatform.net",
   "rio77.github.io",
   "localhost",
   "127.0.0.1",

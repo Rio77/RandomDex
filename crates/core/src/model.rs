@@ -147,6 +147,8 @@ pub enum FranchiseDetails {
         archetype: Option<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         alt_card_ids: Vec<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        desc: Option<String>,
     },
     Medabots {
         model_code: String,
@@ -443,6 +445,30 @@ pub fn translate_pokemon_type(type_name: &str) -> &'static str {
         "ground" => "Tierra",
         "poison" => "Veneno",
         "flying" => "Volador",
+        _ => "Normal",
+    }
+}
+
+pub fn translate_pokemon_type_en(es_type: &str) -> &'static str {
+    match es_type.to_lowercase().as_str() {
+        "acero" | "steel" => "Steel",
+        "agua" | "water" => "Water",
+        "bicho" | "bug" => "Bug",
+        "dragón" | "dragon" => "Dragon",
+        "eléctrico" | "electrico" | "electric" => "Electric",
+        "fantasma" | "ghost" => "Ghost",
+        "fuego" | "fire" => "Fire",
+        "hada" | "fairy" => "Fairy",
+        "hielo" | "ice" => "Ice",
+        "lucha" | "fighting" => "Fighting",
+        "normal" => "Normal",
+        "planta" | "grass" => "Grass",
+        "psíquico" | "psiquico" | "psychic" => "Psychic",
+        "roca" | "rock" => "Rock",
+        "siniestro" | "dark" => "Dark",
+        "tierra" | "ground" => "Ground",
+        "veneno" | "poison" => "Poison",
+        "volador" | "flying" => "Flying",
         _ => "Normal",
     }
 }

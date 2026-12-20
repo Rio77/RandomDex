@@ -1,0 +1,17 @@
+{
+  "name": "RandomDex V2 — Creature Forge Studio",
+  "short_name": "RandomDex",
+  "description": "Pokémon, Digimon, Yu-Gi-Oh!, Medabots & Monster Hunter dex and creature forge studio.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#07090f",
+  "theme_color": "#07090f",
+  "icons": [
+    {
+      "src": "Img/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

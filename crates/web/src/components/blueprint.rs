@@ -1,4 +1,5 @@
 use crate::exporter::export_reference_sheet_png;
+use crate::i18n::{t, template_label, translate_slot_label};
 use crate::state::AppState;
 use leptos::prelude::*;
 use randomdex_core::BlueprintTemplate;
@@ -28,18 +29,18 @@ pub fn BlueprintPanel() -> impl IntoView {
                             let val = event_target_value(&ev);
                             state.blueprint.update(|bp| bp.name = val);
                         }
-                        aria-label="Nombre del Ensamble"
+                        aria-label=move || t(state.lang.get(), "Nombre del Ensamble", "Assembly name")
                     />
                     <button
                         class="mini-btn"
-                        title="Ver proyectos guardados"
+                        title=move || t(state.lang.get(), "Ver proyectos guardados", "View saved projects")
                         on:click=move |_| state.saved_open.set(true)
                     >
                         {move || format!("📁 {}", state.saved_blueprints.get().len())}
                     </button>
                     <button
                         class="mini-btn"
-                        title="Ocultar panel de Ensambles"
+                        title=move || t(state.lang.get(), "Ocultar panel de Ensambles", "Hide Assemblies panel")
                         on:click=move |_| state.blueprint_open.set(false)
                     >
                         "✕"
@@ -75,12 +76,9 @@ pub fn BlueprintPanel() -> impl IntoView {
                                     on:click=move |_| state.switch_template(tpl)
                                 >
                                     {move || {
+                                        let lbl = template_label(state.lang.get(), tpl);
                                         let n = tab_count();
-                                        if n > 0 {
-                                            format!("{} · {n}", tpl.display_name())
-                                        } else {
-                                            tpl.display_name().to_string()
-                                        }
+                                        if n > 0 { format!("{lbl} · {n}") } else { lbl.to_string() }
                                     }}
                                 </button>
                             }
@@ -91,6 +89,7 @@ pub fn BlueprintPanel() -> impl IntoView {
 
             <div class="slot-list">
                 {move || {
+                    let lang = state.lang.get();
                     let bp = state.blueprint.get();
                     let target = state.target_slot.get();
                     let ygo_base = state.ygo_base_url.get();
@@ -113,6 +112,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                             let locked = slot.locked;
                             let note_val = slot.note.clone();
                             let inspect_id = slot.creature_id.clone();
+                            let disp_label = translate_slot_label(lang, &slot.label);
 
                             view! {
                                 <div
@@ -154,7 +154,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                     <div class="slot-top">
                                         <button
                                             class="slot-label-btn"
-                                            title="Apuntar próximo sorteo a este slot"
+                                            title=t(lang, "Apuntar próximo sorteo a este slot", "Target next roll to this slot")
                                             on:click=move |_| {
                                                 if state.target_slot.get_untracked() == Some(idx) {
                                                     state.target_slot.set(None);
@@ -164,13 +164,13 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             }
                                         >
                                             <span>{if is_targeted { "🎯" } else { "·" }}</span>
-                                            <span>{slot.label}</span>
+                                            <span>{disp_label}</span>
                                         </button>
 
                                         <div class="slot-actions">
                                             <button
                                                 class="slot-icon-btn"
-                                                title="Sortear solo este slot"
+                                                title=t(lang, "Sortear solo este slot", "Roll only this slot")
                                                 disabled=locked
                                                 on:click=move |_| state.trigger_roll(Some(idx))
                                             >
@@ -179,7 +179,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             <button
                                                 class="slot-icon-btn"
                                                 class:active=locked
-                                                title="Bloquear / desbloquear"
+                                                title=t(lang, "Bloquear / desbloquear", "Lock / unlock")
                                                 on:click=move |_| {
                                                     state.blueprint.update(|b| {
                                                         if let Some(s) = b.slots.get_mut(idx) {
@@ -193,7 +193,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             {inspect_id.map(|cid| view! {
                                                 <button
                                                     class="slot-icon-btn"
-                                                    title="Inspeccionar"
+                                                    title=t(lang, "Inspeccionar", "Inspect")
                                                     on:click=move |_| state.inspect_creature(cid.clone())
                                                 >
                                                     "👁"
@@ -201,7 +201,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             })}
                                             <button
                                                 class="slot-icon-btn"
-                                                title="Limpiar slot"
+                                                title=t(lang, "Limpiar slot", "Clear slot")
                                                 on:click=move |_| {
                                                     state.blueprint.update(|b| {
                                                         if let Some(s) = b.slots.get_mut(idx) {
@@ -216,7 +216,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             <Show when=move || is_custom && can_remove>
                                                 <button
                                                     class="slot-icon-btn"
-                                                    title="Eliminar slot custom"
+                                                    title=t(lang, "Eliminar slot custom", "Remove custom slot")
                                                     on:click=move |_| {
                                                         state.blueprint.update(|b| b.remove_slot(idx));
                                                         if state.target_slot.get_untracked() == Some(idx) {
@@ -242,7 +242,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                                             alt=c.name.clone()
                                                             loading="lazy"
                                                             class="zoomable"
-                                                            title="Clic para ampliar"
+                                                            title=t(lang, "Clic para ampliar", "Click to zoom")
                                                             on:click=move |ev| {
                                                                 ev.stop_propagation();
                                                                 state.open_single_lightbox(zoom_src.clone(), zoom_lbl.clone());
@@ -273,7 +273,9 @@ pub fn BlueprintPanel() -> impl IntoView {
                                                     </>
                                                 }.into_any(),
                                                 None => view! {
-                                                    <div class="slot-creature-meta">"Vacío — arrastra o sortea"</div>
+                                                    <div class="slot-creature-meta">
+                                                        {t(lang, "Vacío — arrastra o sortea", "Empty — drag or roll")}
+                                                    </div>
                                                 }.into_any(),
                                             }}
                                         </div>
@@ -282,7 +284,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                     <input
                                         class="slot-note"
                                         type="text"
-                                        placeholder="Nota (ej. solo los cuernos, metálico...)"
+                                        placeholder=t(lang, "Nota (ej. solo los cuernos, metálico...)", "Note (e.g. horns only, metallic...)")
                                         prop:value=note_val
                                         on:input=move |ev| {
                                             let v = event_target_value(&ev);
@@ -303,7 +305,7 @@ pub fn BlueprintPanel() -> impl IntoView {
             <div class="add-slot-row">
                 <input
                     type="text"
-                    placeholder="Nueva parte custom (ej. Alas, Arma)..."
+                    placeholder=move || t(state.lang.get(), "Nueva parte custom (ej. Alas, Arma)...", "New custom part (e.g. Wings, Weapon)...")
                     prop:value=move || new_slot_label.get()
                     on:input=move |ev| new_slot_label.set(event_target_value(&ev))
                     on:keydown=move |ev: web_sys::KeyboardEvent| {
@@ -326,7 +328,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                         }
                     }
                 >
-                    "+ Añadir"
+                    {move || t(state.lang.get(), "+ Añadir", "+ Add")}
                 </button>
             </div>
 
@@ -336,34 +338,35 @@ pub fn BlueprintPanel() -> impl IntoView {
                     disabled=move || state.is_batch_rolling.get()
                     on:click=move |_| state.batch_roll_unlocked(false)
                 >
-                    "🔄 Re-sortear libres"
+                    {move || t(state.lang.get(), "🔄 Re-sortear libres", "🔄 Re-roll unlocked")}
                 </button>
                 <button
                     class="btn-secondary btn-danger"
                     on:click=move |_| {
                         state.blueprint.update(|b| b.clear_unlocked());
-                        state.show_toast("Slots desbloqueados limpiados".into());
+                        let lang = state.lang.get_untracked();
+                        state.show_toast(t(lang, "Slots desbloqueados limpiados", "Unlocked slots cleared").to_string());
                     }
                 >
-                    "Limpiar libres"
+                    {move || t(state.lang.get(), "Limpiar libres", "Clear unlocked")}
                 </button>
                 <button
                     class="btn-secondary"
                     on:click=move |_| state.save_current_blueprint()
                 >
-                    "💾 Guardar"
+                    {move || t(state.lang.get(), "💾 Guardar", "💾 Save")}
                 </button>
                 <button
                     class="btn-secondary"
                     on:click=move |_| state.share_blueprint_url()
                 >
-                    "🔗 Compartir URL"
+                    {move || t(state.lang.get(), "🔗 Compartir URL", "🔗 Share URL")}
                 </button>
                 <button
                     class="btn-primary span-2"
                     on:click=move |_| export_reference_sheet_png(state)
                 >
-                    "🖼 Exportar Lámina PNG"
+                    {move || t(state.lang.get(), "🖼 Exportar Lámina PNG", "🖼 Export PNG Sheet")}
                 </button>
             </div>
         </section>

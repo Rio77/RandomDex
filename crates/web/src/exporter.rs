@@ -297,14 +297,30 @@ pub fn export_reference_sheet_png(state: AppState) {
         }
 
         if let Ok(data_url) = canvas.to_data_url_with_type("image/png") {
+            let slug = bp
+                .name
+                .to_lowercase()
+                .replace(|c: char| !c.is_alphanumeric(), "-");
+            let filename = format!("randomdex-{slug}.png");
+
+            // Use native Android bridge when running inside the RandomDex Android APK
+            if let Some(win) = web_sys::window() {
+                if let Ok(bridge) = js_sys::Reflect::get(&win, &"AndroidBridge".into()) {
+                    if !bridge.is_undefined() && !bridge.is_null() {
+                        if let Ok(save_fn) = js_sys::Reflect::get(&bridge, &"savePngBase64".into()) {
+                            if let Ok(func) = save_fn.dyn_into::<js_sys::Function>() {
+                                let _ = func.call2(&bridge, &filename.into(), &data_url.into());
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+
             if let Ok(a_el) = doc.create_element("a") {
                 if let Ok(a) = a_el.dyn_into::<HtmlAnchorElement>() {
                     a.set_href(&data_url);
-                    let slug = bp
-                        .name
-                        .to_lowercase()
-                        .replace(|c: char| !c.is_alphanumeric(), "-");
-                    a.set_download(&format!("randomdex-{slug}.png"));
+                    a.set_download(&filename);
                     a.click();
                     state.show_toast("Lámina PNG descargada".into());
                 }

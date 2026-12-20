@@ -1,28 +1,36 @@
+use crate::i18n::{t, translate_slot_label};
 use crate::state::{AppState, ReelPhase};
 use leptos::prelude::*;
 
-const CARD_STRIDE: i32 = 118; // 108px fixed card width + 10px gap
-const HALF_CARD: i32 = 54; // 108px / 2
-const LOOP_PAD: usize = 5; // Seamless visual wrap buffer on both ends
+const CARD_STRIDE: i32 = 118;
+const HALF_CARD: i32 = 54;
+const LOOP_PAD: usize = 5;
 
 #[component]
 pub fn RollerStage() -> impl IntoView {
     let state = expect_context::<AppState>();
 
     let target_label = move || {
+        let lang = state.lang.get();
         let bp = state.blueprint.get();
         if let Some(idx) = state.target_slot.get() {
             bp.slots
                 .get(idx)
-                .map(|s| format!("Objetivo: {}", s.label))
-                .unwrap_or_else(|| "Siguiente slot libre".to_string())
+                .map(|s| {
+                    format!(
+                        "{}: {}",
+                        t(lang, "Objetivo", "Target"),
+                        translate_slot_label(lang, &s.label)
+                    )
+                })
+                .unwrap_or_else(|| t(lang, "Siguiente slot libre", "Next empty slot").to_string())
         } else if let Some(idx) = bp.first_empty_unlocked_index() {
             bp.slots
                 .get(idx)
-                .map(|s| format!("Auto: {}", s.label))
-                .unwrap_or_else(|| "Sin slot libre".to_string())
+                .map(|s| format!("Auto: {}", translate_slot_label(lang, &s.label)))
+                .unwrap_or_else(|| t(lang, "Sin slot libre", "No empty slot").to_string())
         } else {
-            "Todos los slots ocupados".to_string()
+            t(lang, "Todos los slots ocupados", "All slots filled").to_string()
         }
     };
 
@@ -71,7 +79,7 @@ pub fn RollerStage() -> impl IntoView {
                     fallback=move || view! {
                         <div class="target-badge">
                             <span>"🎰"</span>
-                            <strong>"Modo Libre"</strong>
+                            <strong>{move || t(state.lang.get(), "Modo Libre", "Free Mode")}</strong>
                         </div>
                     }
                 >
@@ -81,7 +89,7 @@ pub fn RollerStage() -> impl IntoView {
                         <Show when=move || state.target_slot.get().is_some()>
                             <button
                                 class="slot-icon-btn"
-                                title="Volver a selección automática"
+                                title=move || t(state.lang.get(), "Volver a selección automática", "Back to auto target")
                                 on:click=move |_| state.target_slot.set(None)
                             >
                                 "✕"
@@ -93,7 +101,7 @@ pub fn RollerStage() -> impl IntoView {
                 <div class="roller-buttons">
                     <Show when=is_rolling>
                         <button class="btn-secondary" on:click=move |_| state.skip_roll()>
-                            "⏭ Saltar"
+                            {move || t(state.lang.get(), "⏭ Saltar", "⏭ Skip")}
                         </button>
                     </Show>
                     <Show when=move || state.blueprint_open.get()>
@@ -101,9 +109,13 @@ pub fn RollerStage() -> impl IntoView {
                             class="btn-secondary"
                             disabled=move || !ready() || is_rolling() || state.is_batch_rolling.get()
                             on:click=move |_| state.batch_roll_unlocked(true)
-                            title="Rellena automáticamente los slots vacíos del ensamble actual"
+                            title=move || t(
+                                state.lang.get(),
+                                "Rellena automáticamente los slots vacíos del ensamble actual",
+                                "Automatically fills empty slots in the current assembly",
+                            )
                         >
-                            "✨ Completar"
+                            {move || t(state.lang.get(), "✨ Completar", "✨ Complete")}
                         </button>
                     </Show>
                     <button
@@ -111,7 +123,14 @@ pub fn RollerStage() -> impl IntoView {
                         disabled=move || !ready() || is_rolling() || state.is_batch_rolling.get()
                         on:click=move |_| state.trigger_roll(state.target_slot.get_untracked())
                     >
-                        {move || if is_rolling() { "🎰 SORTEANDO..." } else { "🎲 SORTEAR (Espacio)" }}
+                        {move || {
+                            let lang = state.lang.get();
+                            if is_rolling() {
+                                t(lang, "🎰 SORTEANDO...", "🎰 ROLLING...")
+                            } else {
+                                t(lang, "🎲 SORTEAR (Espacio)", "🎲 ROLL (Space)")
+                            }
+                        }}
                     </button>
                 </div>
             </div>
@@ -122,14 +141,14 @@ pub fn RollerStage() -> impl IntoView {
                 <Show when=can_browse>
                     <button
                         class="reel-nav reel-nav-left"
-                        title="Ver opciones anteriores de la ruleta (bucle)"
+                        title=move || t(state.lang.get(), "Ver opciones anteriores de la ruleta (bucle)", "Previous reel options (loop)")
                         on:click=move |_| scroll_reel(-2)
                     >
                         "‹"
                     </button>
                     <button
                         class="reel-nav reel-nav-right"
-                        title="Ver siguientes opciones de la ruleta (bucle)"
+                        title=move || t(state.lang.get(), "Ver siguientes opciones de la ruleta (bucle)", "Next reel options (loop)")
                         on:click=move |_| scroll_reel(2)
                     >
                         "›"
@@ -140,7 +159,11 @@ pub fn RollerStage() -> impl IntoView {
                     when=move || !state.reel_items.get().is_empty()
                     fallback=move || view! {
                         <div class="reel-placeholder">
-                            "Pulsa «SORTEAR» o usa Ctrl+K para explorar los 5 universos"
+                            {move || t(
+                                state.lang.get(),
+                                "Pulsa «SORTEAR» o usa Ctrl+K para explorar los 5 universos",
+                                "Press ROLL or use Ctrl+K to explore all 5 universes",
+                            )}
                         </div>
                     }
                 >
@@ -160,8 +183,8 @@ pub fn RollerStage() -> impl IntoView {
                             let ygo_direct = state.ygo_allow_direct_preview.get();
                             let phase = state.reel_phase.get();
                             let clickable = phase != ReelPhase::Rolling;
+                            let lang = state.lang.get();
 
-                            // Build visual order with seamless wrap-around padding on both ends
                             let mut visual_order: Vec<(usize, usize)> = Vec::with_capacity(len + LOOP_PAD * 2);
                             if len > LOOP_PAD {
                                 for p in (len - LOOP_PAD)..len {
@@ -201,7 +224,7 @@ pub fn RollerStage() -> impl IntoView {
                                             class:clickable=clickable
                                             style=format!("--card-accent:{accent}")
                                             title=if clickable {
-                                                format!("Clic para elegir: {cname}")
+                                                format!("{}: {cname}", t(lang, "Clic para elegir", "Click to pick"))
                                             } else {
                                                 cname.clone()
                                             }
@@ -235,7 +258,11 @@ pub fn RollerStage() -> impl IntoView {
 
             <Show when=can_browse>
                 <div class="reel-hint">
-                    "💡 Haz clic en cualquier otra carta de la ruleta o recórrela en bucle con ‹ ›."
+                    {move || t(
+                        state.lang.get(),
+                        "💡 Haz clic en cualquier otra carta de la ruleta o recórrela en bucle con ‹ ›.",
+                        "💡 Click any other card on the reel or loop through all options with ‹ ›.",
+                    )}
                 </div>
             </Show>
         </section>

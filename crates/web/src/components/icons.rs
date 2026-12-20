@@ -60,3 +60,47 @@ pub fn FranchiseIcon(franchise: Franchise) -> impl IntoView {
         .into_any(),
     }
 }
+
+/// Crisp inline SVG flag for Argentina (Spanish).
+#[component]
+pub fn FlagAr() -> impl IntoView {
+    view! {
+        <svg class="lang-flag" viewBox="0 0 24 16" aria-hidden="true">
+            <rect width="24" height="16" rx="2" fill="#74acdf" />
+            <rect y="5.33" width="24" height="5.34" fill="#ffffff" />
+            <circle cx="12" cy="8" r="1.9" fill="#f6b40e" stroke="#854d0e" stroke-width="0.35" />
+        </svg>
+    }
+}
+
+/// Crisp inline SVG flag for the United States (English).
+#[component]
+pub fn FlagUs() -> impl IntoView {
+    view! {
+        <svg class="lang-flag" viewBox="0 0 24 16" aria-hidden="true">
+            <rect width="24" height="16" rx="2" fill="#ffffff" />
+            <rect y="0" width="24" height="1.23" fill="#b22234" />
+            <rect y="2.46" width="24" height="1.23" fill="#b22234" />
+            <rect y="4.92" width="24" height="1.23" fill="#b22234" />
+            <rect y="7.38" width="24" height="1.23" fill="#b22234" />
+            <rect y="9.84" width="24" height="1.23" fill="#b22234" />
+            <rect y="12.3" width="24" height="1.23" fill="#b22234" />
+            <rect y="14.77" width="24" height="1.23" fill="#b22234" />
+            <rect width="10.2" height="8.62" rx="1" fill="#3c3b6e" />
+            <circle cx="2" cy="1.8" r="0.5" fill="#fff" />
+            <circle cx="4.1" cy="1.8" r="0.5" fill="#fff" />
+            <circle cx="6.2" cy="1.8" r="0.5" fill="#fff" />
+            <circle cx="8.3" cy="1.8" r="0.5" fill="#fff" />
+            <circle cx="3.05" cy="3.4" r="0.5" fill="#fff" />
+            <circle cx="5.15" cy="3.4" r="0.5" fill="#fff" />
+            <circle cx="7.25" cy="3.4" r="0.5" fill="#fff" />
+            <circle cx="2" cy="5.0" r="0.5" fill="#fff" />
+            <circle cx="4.1" cy="5.0" r="0.5" fill="#fff" />
+            <circle cx="6.2" cy="5.0" r="0.5" fill="#fff" />
+            <circle cx="8.3" cy="5.0" r="0.5" fill="#fff" />
+            <circle cx="3.05" cy="6.6" r="0.5" fill="#fff" />
+            <circle cx="5.15" cy="6.6" r="0.5" fill="#fff" />
+            <circle cx="7.25" cy="6.6" r="0.5" fill="#fff" />
+        </svg>
+    }
+}

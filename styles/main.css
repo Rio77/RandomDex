@@ -883,32 +883,134 @@ button, input, select, textarea {
 .evo-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 
 .evo-chip {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
-  padding: 5px 10px 5px 5px;
-  border-radius: var(--radius-sm);
+  width: 118px;
+  padding: 10px 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-panel);
   cursor: pointer;
   font-size: 0.78rem;
-  transition: border-color 0.15s ease, transform 0.12s ease;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
 }
 
 .evo-chip:hover {
   border-color: var(--accent);
-  transform: translateY(-1px);
+  background: var(--bg-panel-elev);
+  transform: translateY(-2px);
 }
 
 .evo-chip img {
-  width: 32px;
-  height: 32px;
+  width: 86px;
+  height: 86px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.evo-chip span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.field-badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.field-badge-chip img {
+  width: 26px;
+  height: 26px;
   object-fit: contain;
   border-radius: 4px;
+}
+
+.card-effect-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(9, 12, 20, 0.92);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent);
+}
+
+.card-effect-text {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #e2e8f0;
+  white-space: pre-line;
+}
+
+.lang-toggle-btn {
+  gap: 4px;
+  padding: 5px 8px;
+}
+
+.lang-flag-wrap {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.42;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.lang-flag-wrap.active {
+  opacity: 1;
+  transform: scale(1.06);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.28);
+}
+
+.lang-flag {
+  width: 22px;
+  height: 15px;
+  display: block;
+}
+
+.lang-sep {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+.android-download-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.android-cta {
+  text-decoration: none;
+  flex: 1;
+  min-width: 210px;
+}
+
+.android-download-box .btn-secondary {
+  text-decoration: none;
+}
+
+.android-steps {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.83rem;
+  line-height: 1.55;
+  color: var(--text-muted);
 }
 
 /* Explicit Assign Controls */

@@ -30,6 +30,7 @@ struct YgoCard {
     atk: Option<i32>,
     def: Option<i32>,
     archetype: Option<String>,
+    desc: Option<String>,
     #[serde(default)]
     card_images: Vec<YgoCardImage>,
 }
@@ -75,6 +76,10 @@ pub async fn fetch_all(client: &Client) -> Result<Vec<Creature>> {
         // Store RELATIVE keys so the frontend routes images through the Cloudflare R2 Worker
         let cropped_key = format!("cards_cropped/{}.jpg", card.id);
         let full_key = format!("cards/{}.jpg", card.id);
+        let desc = card
+            .desc
+            .map(|d| d.trim().to_string())
+            .filter(|d| !d.is_empty());
 
         creatures.push(Creature {
             id: format!("ygo:{}", card.id),
@@ -96,6 +101,7 @@ pub async fn fetch_all(client: &Client) -> Result<Vec<Creature>> {
                 def: card.def,
                 archetype: card.archetype,
                 alt_card_ids,
+                desc,
             },
         });
     }

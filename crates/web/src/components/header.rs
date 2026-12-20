@@ -1,4 +1,5 @@
-use crate::components::icons::FranchiseIcon;
+use crate::components::icons::{FlagAr, FlagUs, FranchiseIcon};
+use crate::i18n::{t, Language};
 use crate::state::AppState;
 use leptos::prelude::*;
 use randomdex_core::Franchise;
@@ -30,7 +31,7 @@ pub fn StudioHeader() -> impl IntoView {
                 </div>
             </div>
 
-            <nav class="franchise-bar" aria-label="Universos activos">
+            <nav class="franchise-bar" aria-label=move || t(state.lang.get(), "Universos activos", "Active universes")>
                 {Franchise::ALL
                     .into_iter()
                     .map(|f| {
@@ -49,7 +50,11 @@ pub fn StudioHeader() -> impl IntoView {
                                 class="franchise-pill"
                                 class:active=is_active
                                 style=format!("--pill-color:{color}")
-                                title="Clic: activar/desactivar · Doble clic: solo este universo"
+                                title=move || t(
+                                    state.lang.get(),
+                                    "Clic: activar/desactivar · Doble clic: solo este universo",
+                                    "Click: toggle · Double-click: only this universe",
+                                )
                                 on:click=move |_| {
                                     state.filter.update(|flt| {
                                         if flt.enabled_franchises.contains(&f) {
@@ -80,37 +85,59 @@ pub fn StudioHeader() -> impl IntoView {
             <div class="header-actions">
                 <button
                     class="icon-btn"
-                    title="Buscador global"
+                    title=move || t(state.lang.get(), "Buscador global", "Global search")
                     on:click=move |_| state.search_open.set(true)
                 >
-                    <span>"🔍 Buscar"</span>
+                    <span>{move || t(state.lang.get(), "🔍 Buscar", "🔍 Search")}</span>
                     <span class="kbd">"Ctrl+K"</span>
                 </button>
                 <button
                     class="icon-btn"
                     class:toggled=has_filters
-                    title="Filtros y pesos"
+                    title=move || t(state.lang.get(), "Filtros y pesos", "Filters & weights")
                     on:click=move |_| state.filter_open.set(true)
                 >
                     {move || {
                         let n = filter_count();
-                        if n > 0 { format!("⚙ Filtros ({n})") } else { "⚙ Filtros".to_string() }
+                        let base = t(state.lang.get(), "⚙ Filtros", "⚙ Filters");
+                        if n > 0 { format!("{base} ({n})") } else { base.to_string() }
                     }}
                 </button>
                 <button
                     class="icon-btn"
                     class:toggled=move || state.blueprint_open.get()
-                    title="Mostrar u ocultar el panel de Ensambles"
+                    title=move || t(
+                        state.lang.get(),
+                        "Mostrar u ocultar el panel de Ensambles",
+                        "Show or hide the Assemblies panel",
+                    )
                     on:click=move |_| state.blueprint_open.update(|v| *v = !*v)
                 >
                     {move || {
                         let n = filled_count();
-                        if n > 0 {
-                            format!("🧩 Ensambles ({n})")
-                        } else {
-                            "🧩 Ensambles".to_string()
-                        }
+                        let base = t(state.lang.get(), "🧩 Ensambles", "🧩 Assemblies");
+                        if n > 0 { format!("{base} ({n})") } else { base.to_string() }
                     }}
+                </button>
+                <button
+                    class="icon-btn"
+                    title=move || t(state.lang.get(), "Descargar app Android (.apk)", "Download Android app (.apk)")
+                    on:click=move |_| state.android_modal_open.set(true)
+                >
+                    "📱 Android"
+                </button>
+                <button
+                    class="icon-btn lang-toggle-btn"
+                    title=move || t(state.lang.get(), "Switch to English (US)", "Cambiar a Español (AR)")
+                    on:click=move |_| state.lang.update(|l| *l = l.toggle())
+                >
+                    <span class="lang-flag-wrap" class:active=move || state.lang.get() == Language::Es>
+                        <FlagAr />
+                    </span>
+                    <span class="lang-sep">"/"</span>
+                    <span class="lang-flag-wrap" class:active=move || state.lang.get() == Language::En>
+                        <FlagUs />
+                    </span>
                 </button>
                 <button
                     class="icon-btn"
@@ -123,14 +150,14 @@ pub fn StudioHeader() -> impl IntoView {
                 <button
                     class="icon-btn"
                     class:toggled=move || state.turbo_mode.get()
-                    title="Modo Turbo (sin animación)"
+                    title=move || t(state.lang.get(), "Modo Turbo (sin animación)", "Turbo Mode (no animation)")
                     on:click=move |_| state.turbo_mode.update(|v| *v = !*v)
                 >
                     "⚡"
                 </button>
                 <button
                     class="icon-btn"
-                    title="Configuración Cloudflare R2 (Yu-Gi-Oh!)"
+                    title=move || t(state.lang.get(), "Configuración Cloudflare R2 (Yu-Gi-Oh!)", "Cloudflare R2 Settings (Yu-Gi-Oh!)")
                     on:click=move |_| state.settings_open.set(true)
                 >
                     "☁ R2"

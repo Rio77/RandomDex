@@ -1,4 +1,5 @@
 use crate::audio;
+use crate::i18n::{t, Language};
 use gloo_net::http::Request;
 use gloo_storage::{LocalStorage, Storage};
 use gloo_timers::future::TimeoutFuture;
@@ -19,6 +20,7 @@ const KEY_YGO_URL: &str = "randomdex_v2_ygo_base_url";
 const KEY_YGO_DIRECT: &str = "randomdex_v2_ygo_direct";
 const KEY_AUDIO: &str = "randomdex_v2_audio";
 const KEY_TURBO: &str = "randomdex_v2_turbo";
+const KEY_LANG: &str = "randomdex_v2_lang";
 
 #[derive(Debug, Clone, Deserialize)]
 struct AppConfig {
@@ -41,6 +43,7 @@ pub struct LightboxState {
 
 #[derive(Debug, Clone, Copy)]
 pub struct AppState {
+    pub lang: RwSignal<Language>,
     pub creatures: RwSignal<Vec<Creature>>,
     pub id_to_idx: RwSignal<HashMap<String, usize>>,
     pub manifest: RwSignal<Option<CatalogManifest>>,
@@ -78,6 +81,7 @@ pub struct AppState {
     pub settings_open: RwSignal<bool>,
     pub saved_open: RwSignal<bool>,
     pub gallery_open: RwSignal<bool>,
+    pub android_modal_open: RwSignal<bool>,
     pub lightbox: RwSignal<Option<LightboxState>>,
     pub toast: RwSignal<Option<String>>,
 }
@@ -98,7 +102,6 @@ impl AppState {
         tabs_map
             .entry(initial_bp.template)
             .or_insert_with(|| initial_bp.clone());
-        // Always ensure every template slot exists lazily on switch without losing saved state
         if open_bp_initially {
             tabs_map.insert(initial_bp.template, initial_bp.clone());
         }
@@ -109,8 +112,10 @@ impl AppState {
         let ygo_direct = LocalStorage::get::<bool>(KEY_YGO_DIRECT).unwrap_or(false);
         let audio = LocalStorage::get::<bool>(KEY_AUDIO).unwrap_or(true);
         let turbo = LocalStorage::get::<bool>(KEY_TURBO).unwrap_or(false);
+        let lang = LocalStorage::get::<Language>(KEY_LANG).unwrap_or(Language::Es);
 
         let state = Self {
+            lang: RwSignal::new(lang),
             creatures: RwSignal::new(Vec::new()),
             id_to_idx: RwSignal::new(HashMap::new()),
             manifest: RwSignal::new(None),
@@ -143,11 +148,20 @@ impl AppState {
             settings_open: RwSignal::new(false),
             saved_open: RwSignal::new(false),
             gallery_open: RwSignal::new(false),
+            android_modal_open: RwSignal::new(false),
             lightbox: RwSignal::new(None),
             toast: RwSignal::new(None),
         };
 
-        // Persist key state changes automatically
+        Effect::new(move |_| {
+            let l = state.lang.get();
+            let _ = LocalStorage::set(KEY_LANG, l);
+            if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+                if let Some(root) = doc.document_element() {
+                    let _ = root.set_attribute("lang", if l.is_en() { "en" } else { "es" });
+                }
+            }
+        });
         Effect::new(move |_| {
             let bp = state.blueprint.get();
             let _ = LocalStorage::set(KEY_BLUEPRINT, &bp);
@@ -194,18 +208,22 @@ impl AppState {
                 }
             }
 
+            let lang = self.lang.get_untracked();
             let manifest_resp = match Request::get("data/manifest.json").send().await {
                 Ok(r) if r.ok() => r,
                 Ok(r) => {
                     self.load_error.set(Some(format!(
-                        "No se pudo cargar data/manifest.json (HTTP {}). Ejecuta randomdex-sync.",
+                        "{} (HTTP {})",
+                        t(lang, "No se pudo cargar data/manifest.json", "Failed to load data/manifest.json"),
                         r.status()
                     )));
                     return;
                 }
                 Err(e) => {
-                    self.load_error
-                        .set(Some(format!("Error de red al cargar manifest.json: {e}")));
+                    self.load_error.set(Some(format!(
+                        "{}: {e}",
+                        t(lang, "Error de red al cargar manifest.json", "Network error loading manifest.json")
+                    )));
                     return;
                 }
             };
@@ -247,14 +265,14 @@ impl AppState {
 
             if !failed_any.is_empty() {
                 self.load_error.set(Some(format!(
-                    "Algunos catálogos no se pudieron cargar: {}",
+                    "{}: {}",
+                    t(self.lang.get_untracked(), "Algunos catálogos no se pudieron cargar", "Some catalogs failed to load"),
                     failed_any.join(", ")
                 )));
             }
         });
     }
 
-    /// Switches Blueprint template tab while preserving every tab's state in the session.
     pub fn switch_template(&self, target: BlueprintTemplate) {
         let current = self.blueprint.get_untracked();
         if current.template == target {
@@ -324,6 +342,7 @@ impl AppState {
         if self.reel_phase.get_untracked() == ReelPhase::Rolling {
             return;
         }
+        let lang = self.lang.get_untracked();
         self.selected_reel_pos.set(Some(pos));
         self.inspect_creature(creature_id.clone());
 
@@ -339,12 +358,15 @@ impl AppState {
                     }
                 });
                 if updated {
-                    self.show_toast(format!("Cambiado a «{creature_name}» desde la ruleta"));
+                    self.show_toast(format!(
+                        "{} «{creature_name}»",
+                        t(lang, "Cambiado desde la ruleta a", "Swapped from reel to")
+                    ));
                     return;
                 }
             }
         }
-        self.show_toast(format!("Mostrando «{creature_name}»"));
+        self.show_toast(format!("{} «{creature_name}»", t(lang, "Mostrando", "Showing")));
     }
 
     pub fn assign_creature_to_slot(&self, slot_idx: usize, creature_id: String) {
@@ -353,14 +375,15 @@ impl AppState {
                 slot.creature_id = Some(creature_id);
             }
         });
+        let lang = self.lang.get_untracked();
         if let Some(name) = self
             .blueprint
             .get_untracked()
             .slots
             .get(slot_idx)
-            .map(|s| s.label.clone())
+            .map(|s| crate::i18n::translate_slot_label(lang, &s.label))
         {
-            self.show_toast(format!("Asignado a «{name}»"));
+            self.show_toast(format!("{} «{name}»", t(lang, "Asignado a", "Assigned to")));
         }
     }
 
@@ -377,20 +400,19 @@ impl AppState {
             return;
         };
 
-        // Preserve the currently active blueprint tab first
         let prev = self.blueprint.get_untracked();
         self.blueprint_tabs.update(|tabs| {
             tabs.insert(prev.template, prev);
         });
 
         let mut bp = Blueprint::from_template(BlueprintTemplate::MedabotMecha, generate_random_seed());
-        bp.name = format!("{} (Base Mecha)", creature.name);
+        bp.name = format!("{} (Mecha Base)", creature.name);
         let notes = [
             head.clone().unwrap_or_default(),
             right_arm.clone().unwrap_or_default(),
             left_arm.clone().unwrap_or_default(),
             match (legs.as_deref(), leg_type.as_deref()) {
-                (Some(l), Some(t)) => format!("{l} · {t}"),
+                (Some(l), Some(lt)) => format!("{l} · {lt}"),
                 (Some(l), None) => l.to_string(),
                 _ => String::new(),
             },
@@ -403,7 +425,15 @@ impl AppState {
         self.blueprint.set(bp);
         self.blueprint_open.set(true);
         self.target_slot.set(None);
-        self.show_toast("4 piezas enviadas al Ensamble Medabot".to_string());
+        let lang = self.lang.get_untracked();
+        self.show_toast(
+            t(
+                lang,
+                "4 piezas enviadas al Ensamble Medabot",
+                "4 parts sent to Medabot Assembly",
+            )
+            .to_string(),
+        );
     }
 
     pub fn show_toast(&self, msg: String) {
@@ -463,7 +493,15 @@ impl AppState {
         }
         let candidates = filter_creatures(&creatures, &filter);
         if candidates.is_empty() {
-            self.show_toast("Ninguna criatura coincide con los filtros actuales".into());
+            let lang = self.lang.get_untracked();
+            self.show_toast(
+                t(
+                    lang,
+                    "Ninguna criatura coincide con los filtros actuales",
+                    "No creatures match the current filters",
+                )
+                .to_string(),
+            );
             return;
         }
 
@@ -563,7 +601,15 @@ impl AppState {
             .collect();
 
         if indices.is_empty() {
-            self.show_toast("No hay slots desbloqueados para completar".into());
+            let lang = self.lang.get_untracked();
+            self.show_toast(
+                t(
+                    lang,
+                    "No hay slots desbloqueados para completar",
+                    "No unlocked slots to fill",
+                )
+                .to_string(),
+            );
             return;
         }
 
@@ -598,7 +644,8 @@ impl AppState {
                 audio::play_reveal_chime(self.audio_enabled.get_untracked(), f);
             }
             self.is_batch_rolling.set(false);
-            self.show_toast("¡Ensamble completado!".into());
+            let lang = self.lang.get_untracked();
+            self.show_toast(t(lang, "¡Ensamble completado!", "Assembly complete!").to_string());
         });
     }
 
@@ -614,21 +661,26 @@ impl AppState {
 
     pub fn save_current_blueprint(&self) {
         let bp = self.blueprint.get_untracked();
+        let lang = self.lang.get_untracked();
+        let locale = if lang.is_en() { "en-US" } else { "es-AR" };
         let entry = SavedBlueprint {
             id: format!("bp-{}", generate_random_seed()),
             saved_at: js_sys::Date::new_0()
-                .to_locale_date_string("es-ES", &js_sys::Object::new())
+                .to_locale_date_string(locale, &js_sys::Object::new())
                 .into(),
             blueprint: bp,
         };
         self.saved_blueprints.update(|list| list.insert(0, entry));
-        self.show_toast("Proyecto guardado en localStorage".into());
+        self.show_toast(
+            t(lang, "Proyecto guardado en localStorage", "Project saved to localStorage").to_string(),
+        );
     }
 
     pub fn share_blueprint_url(&self) {
+        let lang = self.lang.get_untracked();
         let bp = self.blueprint.get_untracked();
         let Ok(encoded) = bp.encode_url_safe() else {
-            self.show_toast("No se pudo codificar el Blueprint".into());
+            self.show_toast(t(lang, "No se pudo codificar el Blueprint", "Failed to encode blueprint").to_string());
             return;
         };
         let Some(win) = web_sys::window() else { return };
@@ -639,7 +691,14 @@ impl AppState {
 
         let clipboard = win.navigator().clipboard();
         let _ = clipboard.write_text(&url);
-        self.show_toast("Enlace compartible copiado al portapapeles".into());
+        self.show_toast(
+            t(
+                lang,
+                "Enlace compartible copiado al portapapeles",
+                "Shareable link copied to clipboard",
+            )
+            .to_string(),
+        );
     }
 }
 

@@ -1,15 +1,20 @@
 mod audio;
 mod components;
 mod exporter;
+mod i18n;
 mod state;
 
 use components::{
     blueprint::BlueprintPanel,
     header::StudioHeader,
     inspector::CreatureInspector,
-    modals::{FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal, SettingsModal},
+    modals::{
+        AndroidModal, FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal,
+        SettingsModal,
+    },
     roller::RollerStage,
 };
+use i18n::t;
 use leptos::prelude::*;
 use state::AppState;
 use wasm_bindgen::closure::Closure;
@@ -21,7 +26,7 @@ fn App() -> impl IntoView {
     provide_context(state);
     state.init_on_mount();
 
-    // Global keyboard shortcuts: Ctrl+K (or /) Search, Escape close modals, Arrows in lightbox, Space roll
+    // Global keyboard shortcuts
     Effect::new(move |_| {
         let Some(win) = web_sys::window() else { return };
         let cb = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |ev: web_sys::KeyboardEvent| {
@@ -48,6 +53,7 @@ fn App() -> impl IntoView {
                     state.filter_open.set(false);
                     state.settings_open.set(false);
                     state.saved_open.set(false);
+                    state.android_modal_open.set(false);
                 }
                 return;
             }
@@ -75,6 +81,7 @@ fn App() -> impl IntoView {
                 && !state.settings_open.get_untracked()
                 && !state.saved_open.get_untracked()
                 && !state.gallery_open.get_untracked()
+                && !state.android_modal_open.get_untracked()
                 && state.lightbox.get_untracked().is_none()
             {
                 ev.prevent_default();
@@ -107,7 +114,11 @@ fn App() -> impl IntoView {
             <Show when=move || state.loading_progress.get() < 100 && state.load_error.get().is_none()>
                 <div class="status-banner">
                     <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
-                        <span>{move || format!("Cargando catálogos ({}%)...", state.loading_progress.get())}</span>
+                        <span>{move || format!(
+                            "{} ({}%)...",
+                            t(state.lang.get(), "Cargando catálogos", "Loading catalogs"),
+                            state.loading_progress.get()
+                        )}</span>
                         <div class="progress-track">
                             <div class="progress-fill" style=move || format!("width:{}%", state.loading_progress.get())></div>
                         </div>
@@ -118,7 +129,9 @@ fn App() -> impl IntoView {
             <Show when=move || state.load_error.get().is_some()>
                 <div class="status-banner error">
                     <span>{move || state.load_error.get().unwrap_or_default()}</span>
-                    <button class="mini-btn" on:click=move |_| state.load_error.set(None)>"Cerrar"</button>
+                    <button class="mini-btn" on:click=move |_| state.load_error.set(None)>
+                        {move || t(state.lang.get(), "Cerrar", "Close")}
+                    </button>
                 </div>
             </Show>
 
@@ -143,6 +156,7 @@ fn App() -> impl IntoView {
             <SettingsModal />
             <SavedModal />
             <GalleryModal />
+            <AndroidModal />
             <LightboxModal />
 
             <Show when=move || state.toast.get().is_some()>

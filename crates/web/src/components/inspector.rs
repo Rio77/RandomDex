@@ -1,6 +1,8 @@
 use crate::components::icons::FranchiseIcon;
+use crate::i18n::{pokemon_stat_labels, t, translate_slot_label, Language};
 use crate::state::AppState;
 use leptos::prelude::*;
+use randomdex_core::model::translate_pokemon_type_en;
 use randomdex_core::{Creature, EvoRef, Franchise, FranchiseDetails};
 
 #[component]
@@ -14,8 +16,11 @@ pub fn CreatureInspector() -> impl IntoView {
                 <section class="panel empty-stage">
                     <h2>"Creature Forge Studio"</h2>
                     <p>
-                        "Explora Pokémon, Digimon, Yu-Gi-Oh!, Medabots y Monster Hunter con ruleta animada y búsqueda instantánea. "
-                        "Abre «🧩 Ensambles» arriba cuando quieras armar fusiones o láminas de referencia."
+                        {move || t(
+                            state.lang.get(),
+                            "Explora Pokémon, Digimon, Yu-Gi-Oh!, Medabots y Monster Hunter con ruleta animada y búsqueda instantánea. Abre «🧩 Ensambles» arriba cuando quieras armar fusiones o láminas de referencia.",
+                            "Explore Pokémon, Digimon, Yu-Gi-Oh!, Medabots, and Monster Hunter with an animated roulette and instant search. Open «🧩 Assemblies» above whenever you want to build fusions or reference sheets.",
+                        )}
                     </p>
                     <div class="tag-row" style="justify-content:center; margin-top:6px;">
                         {Franchise::ALL
@@ -35,6 +40,7 @@ pub fn CreatureInspector() -> impl IntoView {
             }
         >
             {move || {
+                let lang = state.lang.get();
                 let creature = state.current_creature().unwrap();
                 let nonce = state.reveal_nonce.get();
                 let ygo_base = state.ygo_base_url.get();
@@ -56,9 +62,17 @@ pub fn CreatureInspector() -> impl IntoView {
 
                 let secondary_label = match creature.franchise {
                     Franchise::Pokemon => if use_sec { "Normal" } else { "✨ Shiny" },
-                    Franchise::YuGiOh => if use_sec { "Arte Recortado" } else { "🃏 Carta Completa" },
-                    Franchise::MonsterHunter => if use_sec { "Render" } else { "🛡 Icono Gremio" },
-                    _ => "Alternar",
+                    Franchise::YuGiOh => if use_sec {
+                        t(lang, "Arte Recortado", "Cropped Art")
+                    } else {
+                        t(lang, "🃏 Carta Completa", "🃏 Full Card")
+                    },
+                    Franchise::MonsterHunter => if use_sec {
+                        "Render"
+                    } else {
+                        t(lang, "🛡 Icono Gremio", "🛡 Guild Icon")
+                    },
+                    _ => t(lang, "Alternar", "Toggle"),
                 };
 
                 view! {
@@ -95,7 +109,7 @@ pub fn CreatureInspector() -> impl IntoView {
                                             c_for_meda.with_value(|c| state.send_medabot_parts_to_mecha(c));
                                         }
                                     >
-                                        "🤖 Enviar 4 piezas a Mecha"
+                                        {t(lang, "🤖 Enviar 4 piezas a Mecha", "🤖 Send 4 parts to Mecha")}
                                     </button>
                                 </Show>
                                 {if let Some(ref url) = img_url {
@@ -129,7 +143,11 @@ pub fn CreatureInspector() -> impl IntoView {
                             <div
                                 class=reveal_class
                                 draggable="true"
-                                title="Clic en la imagen para hacer zoom · Arrastra al panel Ensambles"
+                                title=t(
+                                    lang,
+                                    "Clic en la imagen para hacer zoom · Arrastra al panel Ensambles",
+                                    "Click image to zoom · Drag to Assemblies panel",
+                                )
                                 on:dragstart=move |ev: web_sys::DragEvent| {
                                     if let Some(dt) = ev.data_transfer() {
                                         let _ = dt.set_data("text/plain", &format!("creature:{c_for_drag}"));
@@ -147,7 +165,7 @@ pub fn CreatureInspector() -> impl IntoView {
                                                     alt=creature.name.clone()
                                                     class="artwork-img zoomable"
                                                     draggable="false"
-                                                    title="Clic para ampliar"
+                                                    title=t(lang, "Clic para ampliar", "Click to zoom")
                                                     on:click=move |ev| {
                                                         ev.stop_propagation();
                                                         let matched_idx = gallery_for_zoom
@@ -173,10 +191,14 @@ pub fn CreatureInspector() -> impl IntoView {
                                                 "YGO"
                                             </div>
                                             <p>
-                                                "Configura tu URL de Cloudflare R2 para cargar las cartas sin hacer hotlinking a YGOPRODeck."
+                                                {t(
+                                                    lang,
+                                                    "Configura tu URL de Cloudflare R2 para cargar las cartas sin hacer hotlinking a YGOPRODeck.",
+                                                    "Configure your Cloudflare R2 URL to load card artwork without hotlinking YGOPRODeck.",
+                                                )}
                                             </p>
                                             <button class="btn-secondary" on:click=move |_| state.settings_open.set(true)>
-                                                "☁ Configurar R2"
+                                                {t(lang, "☁ Configurar R2", "☁ Configure R2")}
                                             </button>
                                         </div>
                                     }.into_any(),
@@ -208,11 +230,18 @@ pub fn CreatureInspector() -> impl IntoView {
                                     {creature
                                         .tags
                                         .iter()
-                                        .map(|t| view! { <span class="tag-badge">{t.clone()}</span> })
+                                        .map(|tag| {
+                                            let display_tag = if lang.is_en() && creature.franchise == Franchise::Pokemon {
+                                                translate_pokemon_type_en(tag).to_string()
+                                            } else {
+                                                tag.clone()
+                                            };
+                                            view! { <span class="tag-badge">{display_tag}</span> }
+                                        })
                                         .collect_view()}
                                 </div>
 
-                                {render_franchise_details(&creature, state)}
+                                {render_franchise_details(&creature, state, lang)}
 
                                 <Show
                                     when=move || state.blueprint_open.get()
@@ -222,12 +251,22 @@ pub fn CreatureInspector() -> impl IntoView {
                                             style="width:fit-content;"
                                             on:click=move |_| state.blueprint_open.set(true)
                                         >
-                                            "🧩 Abrir Ensambles para asignar partes"
+                                            {t(
+                                                lang,
+                                                "🧩 Abrir Ensambles para asignar partes",
+                                                "🧩 Open Assemblies to assign parts",
+                                            )}
                                         </button>
                                     }
                                 >
                                     <div class="assign-box">
-                                        <div class="meta-label">"Asignar manualmente a un slot (sin duplicar al navegar):"</div>
+                                        <div class="meta-label">
+                                            {t(
+                                                lang,
+                                                "Asignar manualmente a un slot (sin duplicar al navegar):",
+                                                "Assign manually to a slot (browsing never duplicates):",
+                                            )}
+                                        </div>
                                         <div class="assign-pills">
                                             {move || {
                                                 let bp = state.blueprint.get();
@@ -244,7 +283,7 @@ pub fn CreatureInspector() -> impl IntoView {
                                                                     state.assign_creature_to_slot(idx, cid_inner.clone());
                                                                 }
                                                             >
-                                                                {s.label}
+                                                                {translate_slot_label(lang, &s.label)}
                                                             </button>
                                                         }
                                                     })
@@ -262,7 +301,7 @@ pub fn CreatureInspector() -> impl IntoView {
     }
 }
 
-fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
+fn render_franchise_details(creature: &Creature, state: AppState, lang: Language) -> AnyView {
     match &creature.details {
         FranchiseDetails::Pokemon {
             national_id,
@@ -273,7 +312,7 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
             evolutions,
         } => {
             let bst: u16 = stats.iter().sum();
-            let labels = ["PS", "Ataque", "Defensa", "At. Esp.", "Def. Esp.", "Velocidad"];
+            let labels = pokemon_stat_labels(lang);
             let stat_rows = labels
                 .iter()
                 .zip(stats.iter())
@@ -295,28 +334,34 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
                 <>
                     <div class="meta-grid">
                         <div class="meta-box">
-                            <div class="meta-label">"Pokédex Nacional"</div>
+                            <div class="meta-label">{t(lang, "Pokédex Nacional", "National Pokédex")}</div>
                             <div class="meta-value">{format!("#{national_id:04}")}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Generación"</div>
+                            <div class="meta-label">{t(lang, "Generación", "Generation")}</div>
                             <div class="meta-value">{format!("Gen {generation}")}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Total Stats (BST)"</div>
+                            <div class="meta-label">{t(lang, "Total Stats (BST)", "Total Stats (BST)")}</div>
                             <div class="meta-value">{bst}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Forma"</div>
-                            <div class="meta-value">{if *is_alt_form { "Alternativa" } else { "Base" }}</div>
+                            <div class="meta-label">{t(lang, "Forma", "Form")}</div>
+                            <div class="meta-value">
+                                {if *is_alt_form {
+                                    t(lang, "Alternativa", "Alternate")
+                                } else {
+                                    t(lang, "Base", "Base")
+                                }}
+                            </div>
                         </div>
                     </div>
                     <div class="meta-box">
-                        <div class="meta-label">"Habilidades"</div>
+                        <div class="meta-label">{t(lang, "Habilidades", "Abilities")}</div>
                         <div class="meta-value">{abilities.join(", ")}</div>
                     </div>
                     <div class="stats-list">{stat_rows}</div>
-                    {render_evo_strip("Cadena evolutiva", evos, state)}
+                    {render_evo_strip(t(lang, "Cadena evolutiva", "Evolution Chain"), evos, state, lang)}
                 </>
             }
             .into_any()
@@ -336,20 +381,26 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
                 <>
                     <div class="meta-grid">
                         <div class="meta-box">
-                            <div class="meta-label">"Nivel"</div>
+                            <div class="meta-label">{t(lang, "Nivel", "Level")}</div>
                             <div class="meta-value">{level.clone().unwrap_or_else(|| "Unknown".into())}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Atributo"</div>
+                            <div class="meta-label">{t(lang, "Atributo", "Attribute")}</div>
                             <div class="meta-value">{attribute.clone().unwrap_or_else(|| "Unknown".into())}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Tipo"</div>
+                            <div class="meta-label">{t(lang, "Tipo", "Type")}</div>
                             <div class="meta-value">{digi_type.clone().unwrap_or_else(|| "Unknown".into())}</div>
                         </div>
                         <div class="meta-box">
                             <div class="meta-label">"X-Antibody"</div>
-                            <div class="meta-value">{if *x_antibody { "Sí" } else { "No" }}</div>
+                            <div class="meta-value">
+                                {if *x_antibody {
+                                    t(lang, "Sí", "Yes")
+                                } else {
+                                    "No"
+                                }}
+                            </div>
                         </div>
                     </div>
                     {if !fields.is_empty() {
@@ -358,7 +409,7 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
                                 {fields
                                     .iter()
                                     .map(|f| view! {
-                                        <span class="evo-chip" style="cursor:default;">
+                                        <span class="field-badge-chip">
                                             {f.image.clone().map(|src| view! { <img src=src alt=f.name.clone() /> })}
                                             <span>{f.name.clone()}</span>
                                         </span>
@@ -369,8 +420,8 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
                     } else {
                         view! { <div></div> }.into_any()
                     }}
-                    {render_evo_strip("Evoluciones previas", priors, state)}
-                    {render_evo_strip("Evoluciones siguientes", nexts, state)}
+                    {render_evo_strip(t(lang, "Evoluciones previas", "Prior Evolutions"), priors, state, lang)}
+                    {render_evo_strip(t(lang, "Evoluciones siguientes", "Next Evolutions"), nexts, state, lang)}
                 </>
             }
             .into_any()
@@ -385,54 +436,69 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
             def,
             archetype,
             alt_card_ids,
+            desc,
         } => {
+            let is_normal = frame_type.eq_ignore_ascii_case("normal");
+            let effect_heading = if is_normal {
+                t(lang, "Descripción (EN)", "Lore")
+            } else {
+                t(lang, "Efecto (EN)", "Effect")
+            };
             view! {
-                <div class="meta-grid">
-                    <div class="meta-box">
-                        <div class="meta-label">"Marco / Frame"</div>
-                        <div class="meta-value">{frame_type.to_uppercase()}</div>
-                    </div>
-                    <div class="meta-box">
-                        <div class="meta-label">"Raza"</div>
-                        <div class="meta-value">{race.clone()}</div>
-                    </div>
-                    <div class="meta-box">
-                        <div class="meta-label">"Atributo"</div>
-                        <div class="meta-value">{attribute.clone().unwrap_or_else(|| "—".into())}</div>
-                    </div>
-                    <div class="meta-box">
-                        <div class="meta-label">"Nivel / Rango / Link"</div>
-                        <div class="meta-value">{level.map(|v| v.to_string()).unwrap_or_else(|| "—".into())}</div>
-                    </div>
-                    <div class="meta-box">
-                        <div class="meta-label">"ATK / DEF"</div>
-                        <div class="meta-value">
-                            {format!(
-                                "{} / {}",
-                                atk.map(|v| if v < 0 { "?".into() } else { v.to_string() }).unwrap_or_else(|| "—".into()),
-                                def.map(|v| if v < 0 { "?".into() } else { v.to_string() }).unwrap_or_else(|| "—".into())
-                            )}
+                <>
+                    <div class="meta-grid">
+                        <div class="meta-box">
+                            <div class="meta-label">{t(lang, "Marco / Frame", "Frame")}</div>
+                            <div class="meta-value">{frame_type.to_uppercase()}</div>
                         </div>
-                    </div>
-                    <div class="meta-box">
-                        <div class="meta-label">"Arquetipo"</div>
-                        <div class="meta-value">{archetype.clone().unwrap_or_else(|| "Genérico".into())}</div>
-                    </div>
-                    <div class="meta-box">
-                        <div class="meta-label">"Passcode"</div>
-                        <div class="meta-value">{card_id.to_string()}</div>
-                    </div>
-                    {if !alt_card_ids.is_empty() {
-                        view! {
-                            <div class="meta-box">
-                                <div class="meta-label">"Artes Alternativos"</div>
-                                <div class="meta-value">{format!("+{}", alt_card_ids.len())}</div>
+                        <div class="meta-box">
+                            <div class="meta-label">{t(lang, "Raza", "Type / Race")}</div>
+                            <div class="meta-value">{race.clone()}</div>
+                        </div>
+                        <div class="meta-box">
+                            <div class="meta-label">{t(lang, "Atributo", "Attribute")}</div>
+                            <div class="meta-value">{attribute.clone().unwrap_or_else(|| "—".into())}</div>
+                        </div>
+                        <div class="meta-box">
+                            <div class="meta-label">{t(lang, "Nivel / Rango / Link", "Level / Rank / Link")}</div>
+                            <div class="meta-value">{level.map(|v| v.to_string()).unwrap_or_else(|| "—".into())}</div>
+                        </div>
+                        <div class="meta-box">
+                            <div class="meta-label">"ATK / DEF"</div>
+                            <div class="meta-value">
+                                {format!(
+                                    "{} / {}",
+                                    atk.map(|v| if v < 0 { "?".into() } else { v.to_string() }).unwrap_or_else(|| "—".into()),
+                                    def.map(|v| if v < 0 { "?".into() } else { v.to_string() }).unwrap_or_else(|| "—".into())
+                                )}
                             </div>
-                        }.into_any()
-                    } else {
-                        view! { <div></div> }.into_any()
-                    }}
-                </div>
+                        </div>
+                        <div class="meta-box">
+                            <div class="meta-label">{t(lang, "Arquetipo", "Archetype")}</div>
+                            <div class="meta-value">{archetype.clone().unwrap_or_else(|| t(lang, "Genérico", "Generic").into())}</div>
+                        </div>
+                        <div class="meta-box">
+                            <div class="meta-label">"Passcode"</div>
+                            <div class="meta-value">{card_id.to_string()}</div>
+                        </div>
+                        {if !alt_card_ids.is_empty() {
+                            view! {
+                                <div class="meta-box">
+                                    <div class="meta-label">{t(lang, "Artes Alternativos", "Alt Artworks")}</div>
+                                    <div class="meta-value">{format!("+{}", alt_card_ids.len())}</div>
+                                </div>
+                            }.into_any()
+                        } else {
+                            view! { <div></div> }.into_any()
+                        }}
+                    </div>
+                    {desc.clone().map(|text| view! {
+                        <div class="card-effect-box">
+                            <div class="meta-label">{effect_heading}</div>
+                            <p class="card-effect-text">{text}</p>
+                        </div>
+                    })}
+                </>
             }
             .into_any()
         }
@@ -449,11 +515,11 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
                 <>
                     <div class="meta-grid">
                         <div class="meta-box">
-                            <div class="meta-label">"Código de Serie"</div>
+                            <div class="meta-label">{t(lang, "Código de Serie", "Model Code")}</div>
                             <div class="meta-value">{model_code.clone()}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Tinpet / Tipo"</div>
+                            <div class="meta-label">{t(lang, "Tinpet / Tipo", "Tinpet / Type")}</div>
                             <div class="meta-value">
                                 {gender.clone().or_else(|| leg_type.clone()).unwrap_or_else(|| "Standard".into())}
                             </div>
@@ -461,19 +527,19 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
                     </div>
                     <div class="meda-parts-grid">
                         <div class="meta-box">
-                            <div class="meta-label">"Cabeza"</div>
+                            <div class="meta-label">{t(lang, "Cabeza", "Head")}</div>
                             <div class="meta-value">{head.clone().unwrap_or_else(|| "—".into())}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Piernas"</div>
+                            <div class="meta-label">{t(lang, "Piernas", "Legs")}</div>
                             <div class="meta-value">{legs.clone().unwrap_or_else(|| "—".into())}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Brazo Derecho"</div>
+                            <div class="meta-label">{t(lang, "Brazo Derecho", "Right Arm")}</div>
                             <div class="meta-value">{right_arm.clone().unwrap_or_else(|| "—".into())}</div>
                         </div>
                         <div class="meta-box">
-                            <div class="meta-label">"Brazo Izquierdo"</div>
+                            <div class="meta-label">{t(lang, "Brazo Izquierdo", "Left Arm")}</div>
                             <div class="meta-value">{left_arm.clone().unwrap_or_else(|| "—".into())}</div>
                         </div>
                     </div>
@@ -493,39 +559,53 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
             view! {
                 <div class="meta-grid">
                     <div class="meta-box">
-                        <div class="meta-label">"Especie"</div>
+                        <div class="meta-label">{t(lang, "Especie", "Species")}</div>
                         <div class="meta-value">{species.clone()}</div>
                     </div>
                     <div class="meta-box">
-                        <div class="meta-label">"Tamaño"</div>
-                        <div class="meta-value">{if *is_large { "Monstruo Grande" } else { "Pequeño" }}</div>
+                        <div class="meta-label">{t(lang, "Tamaño", "Size")}</div>
+                        <div class="meta-value">
+                            {if *is_large {
+                                t(lang, "Monstruo Grande", "Large Monster")
+                            } else {
+                                t(lang, "Pequeño", "Small")
+                            }}
+                        </div>
                     </div>
                     <div class="meta-box">
-                        <div class="meta-label">"Peligro"</div>
+                        <div class="meta-label">{t(lang, "Peligro", "Danger")}</div>
                         <div class="meta-value">
                             {danger.as_ref().map(|d| format!("★ {d}")).unwrap_or_else(|| "—".into())}
                         </div>
                     </div>
                     <div class="meta-box">
-                        <div class="meta-label">"Elementos"</div>
+                        <div class="meta-label">{t(lang, "Elementos", "Elements")}</div>
                         <div class="meta-value">
-                            {if elements.is_empty() { "Físico".into() } else { elements.join(", ") }}
+                            {if elements.is_empty() {
+                                t(lang, "Físico", "Physical").into()
+                            } else {
+                                elements.join(", ")
+                            }}
                         </div>
                     </div>
                     <div class="meta-box">
-                        <div class="meta-label">"Estados alterados"</div>
+                        <div class="meta-label">{t(lang, "Estados alterados", "Ailments")}</div>
                         <div class="meta-value">
-                            {if ailments.is_empty() { "Ninguno".into() } else { ailments.join(", ") }}
+                            {if ailments.is_empty() {
+                                t(lang, "Ninguno", "None").into()
+                            } else {
+                                ailments.join(", ")
+                            }}
                         </div>
                     </div>
                     <div class="meta-box">
-                        <div class="meta-label">"Debilidades"</div>
+                        <div class="meta-label">{t(lang, "Debilidades", "Weaknesses")}</div>
                         <div class="meta-value">
                             {if weaknesses.is_empty() { "—".into() } else { weaknesses.join(", ") }}
                         </div>
                     </div>
                     <div class="meta-box" style="grid-column: 1 / -1;">
-                        <div class="meta-label">"Apariciones"</div>
+                        <div class="meta-label">{t(lang, "Apariciones", "Appearances")}</div>
                         <div class="meta-value" style="font-size:0.8rem;font-weight:500;">
                             {games.join(" · ")}
                         </div>
@@ -537,7 +617,7 @@ fn render_franchise_details(creature: &Creature, state: AppState) -> AnyView {
     }
 }
 
-fn render_evo_strip(title: &'static str, evos: Vec<EvoRef>, state: AppState) -> AnyView {
+fn render_evo_strip(title: &'static str, evos: Vec<EvoRef>, state: AppState, lang: Language) -> AnyView {
     if evos.is_empty() {
         return view! { <div></div> }.into_any();
     }
@@ -556,7 +636,14 @@ fn render_evo_strip(title: &'static str, evos: Vec<EvoRef>, state: AppState) -> 
                                     if state.get_creature_by_id(&eid).is_some() {
                                         state.inspect_creature(eid.clone());
                                     } else {
-                                        state.show_toast("Esta evolución no está en el catálogo activo".into());
+                                        state.show_toast(
+                                            t(
+                                                lang,
+                                                "Esta evolución no está en el catálogo activo",
+                                                "This evolution is not in the active catalog",
+                                            )
+                                            .to_string(),
+                                        );
                                     }
                                 }
                             >

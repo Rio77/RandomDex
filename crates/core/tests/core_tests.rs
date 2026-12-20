@@ -104,6 +104,7 @@ fn sample_creatures() -> Vec<Creature> {
                 def: Some(2100),
                 archetype: Some("Dark Magician".into()),
                 alt_card_ids: vec![46986415],
+                desc: Some("The ultimate wizard in terms of attack and defense.".into()),
             },
         },
         Creature {
