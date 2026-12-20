@@ -31,11 +31,17 @@ jobs:
       - name: Build WASM bundle for Android WebViewAssetLoader
         run: trunk build --release --public-url /assets/www/
 
-      - name: Copy built web app into Android assets
+      - name: Copy built web app into Android assets (strip unused legacy files)
         run: |
           rm -rf android/app/src/main/assets/www
           mkdir -p android/app/src/main/assets/www
           cp -r dist/* android/app/src/main/assets/www/
+          rm -f android/app/src/main/assets/www/CNAME \
+                android/app/src/main/assets/www/manifest.webmanifest \
+                android/app/src/main/assets/www/.trunk-lock \
+                android/app/src/main/assets/www/Img/icon2.png \
+                android/app/src/main/assets/www/Img/LogoD.png \
+                android/app/src/main/assets/www/Img/LogoP.svg
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -74,7 +80,9 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Stage APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk RandomDex-V2.apk
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk RandomDex-V2.apk
+          ls -lh RandomDex-V2.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

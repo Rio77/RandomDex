@@ -11,8 +11,9 @@ android {
         applicationId = "tech.fuku3d.randomdex"
         minSdk = 24
         targetSdk = 35
-        versionCode = 200
-        versionName = "2.0.0"
+        versionCode = 201
+        versionName = "2.1.0"
+        resourceConfigurations += listOf("es", "en")
     }
 
     val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -33,8 +34,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             val releaseSign = signingConfigs.findByName("release")
             if (releaseSign != null) {
                 signingConfig = releaseSign
@@ -50,13 +55,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-
-    androidResources {
-        noCompress += listOf("wasm", "json")
-    }
 }
 
 dependencies {
-    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.activity:activity:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
 }

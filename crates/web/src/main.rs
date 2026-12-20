@@ -7,7 +7,9 @@ mod state;
 use components::{
     blueprint::BlueprintPanel,
     header::StudioHeader,
-    icons::{IconAndroidHead, IconAssemblies},
+    icons::{
+        IconAndroidHead, IconAssemblies, IconFilter, IconFreeMode, IconSearch,
+    },
     inspector::CreatureInspector,
     modals::{AndroidModal, FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal},
     roller::RollerStage,
@@ -34,6 +36,8 @@ fn App() -> impl IntoView {
             .count()
     };
     let has_filled = move || filled_count() > 0;
+    let filter_count = move || state.filter.get().active_filter_count();
+    let has_filters = move || filter_count() > 0;
 
     // Global keyboard shortcuts
     Effect::new(move |_| {
@@ -171,10 +175,10 @@ fn App() -> impl IntoView {
                 </section>
             </main>
 
-            // Docked right-edge toggle handle for the slide-out Assemblies drawer
+            // Desktop docked right-edge toggle handle (when drawer closed)
             <Show when=move || !state.blueprint_open.get()>
                 <button
-                    class="assemblies-edge-tab"
+                    class="assemblies-edge-tab desktop-only-flex"
                     aria-label=move || t(state.lang.get(), "Abrir Ensambles", "Open Assemblies")
                     on:click=move |_| state.blueprint_open.set(true)
                 >
@@ -189,14 +193,74 @@ fn App() -> impl IntoView {
                 </button>
             </Show>
 
-            // Non-blocking slide-out right drawer (keeps stage interactive & draggable!)
+            // Non-blocking slide-out right drawer with collapse handle on its LEFT edge
             <aside
                 class="assemblies-drawer"
                 class:open=move || state.blueprint_open.get()
                 aria-hidden=move || (!state.blueprint_open.get()).to_string()
             >
+                <button
+                    class="assemblies-edge-tab drawer-collapse-tab desktop-only-flex"
+                    aria-label=move || t(state.lang.get(), "Ocultar Ensambles", "Hide Assemblies")
+                    on:click=move |_| state.blueprint_open.set(false)
+                >
+                    <span class="edge-label">
+                        {move || t(state.lang.get(), "Ocultar", "Hide")}
+                    </span>
+                    <span class="edge-chevron">"›"</span>
+                </button>
                 <BlueprintPanel />
             </aside>
+
+            // Native-style bottom navigation bar for Mobile & Android APK
+            <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
+                <button
+                    class="mobile-nav-btn"
+                    class:active=move || !state.blueprint_open.get() && !state.search_open.get() && !state.filter_open.get()
+                    on:click=move |_| {
+                        state.blueprint_open.set(false);
+                        state.search_open.set(false);
+                        state.filter_open.set(false);
+                    }
+                >
+                    <IconFreeMode />
+                    <span>"Dex"</span>
+                </button>
+                <button
+                    class="mobile-nav-btn"
+                    class:active=move || state.blueprint_open.get()
+                    on:click=move |_| state.blueprint_open.update(|v| *v = !*v)
+                >
+                    <span class="mobile-nav-icon-wrap">
+                        <IconAssemblies />
+                        <Show when=has_filled>
+                            <span class="mobile-nav-badge">{filled_count}</span>
+                        </Show>
+                    </span>
+                    <span>{move || t(state.lang.get(), "Ensambles", "Assemblies")}</span>
+                </button>
+                <button
+                    class="mobile-nav-btn"
+                    class:active=move || state.search_open.get()
+                    on:click=move |_| state.search_open.set(true)
+                >
+                    <IconSearch />
+                    <span>{move || t(state.lang.get(), "Buscar", "Search")}</span>
+                </button>
+                <button
+                    class="mobile-nav-btn"
+                    class:active=move || state.filter_open.get()
+                    on:click=move |_| state.filter_open.set(true)
+                >
+                    <span class="mobile-nav-icon-wrap">
+                        <IconFilter />
+                        <Show when=has_filters>
+                            <span class="mobile-nav-badge">{filter_count}</span>
+                        </Show>
+                    </span>
+                    <span>{move || t(state.lang.get(), "Filtros", "Filters")}</span>
+                </button>
+            </nav>
 
             <SearchModal />
             <FilterModal />

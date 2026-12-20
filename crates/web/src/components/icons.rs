@@ -184,13 +184,47 @@ pub fn IconTurbo() -> impl IntoView {
 #[component]
 pub fn IconDice() -> impl IntoView {
     view! {
-        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="3" width="18" height="18" rx="4" />
-            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
-            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+        <svg class="ui-icon dice-icon" viewBox="0 0 64 64" aria-hidden="true">
+            // Back-left isometric die (top: 5, left: 2, right: hidden/partial)
+            <g stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M25.5 8 L39.5 16 L25.5 24 L11.5 16 Z" fill="#f8fafc" />
+                <path d="M11.5 16 L25.5 24 L25.5 40 L11.5 32 Z" fill="#e2e8f0" />
+                <path d="M39.5 16 L25.5 24 L25.5 40 L39.5 32 Z" fill="#cbd5e1" />
+            </g>
+            // Pips on back die: top 5
+            <g fill="#0f172a">
+                <ellipse cx="25.5" cy="16" rx="2.1" ry="1.4" />
+                <ellipse cx="25.5" cy="11.8" rx="1.9" ry="1.25" />
+                <ellipse cx="25.5" cy="20.2" rx="1.9" ry="1.25" />
+                <ellipse cx="18.2" cy="16" rx="1.9" ry="1.25" />
+                <ellipse cx="32.8" cy="16" rx="1.9" ry="1.25" />
+                // Left face: 2
+                <ellipse cx="15.4" cy="22.4" rx="1.6" ry="2.2" transform="rotate(-24 15.4 22.4)" />
+                <ellipse cx="21.6" cy="33.4" rx="1.6" ry="2.2" transform="rotate(-24 21.6 33.4)" />
+            </g>
+
+            // Front-right overlapping tilted 3D die (top: 1, left: 4, bottom: 6)
+            <g stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M36 26.5 L53 33 L42 46 L25 39.5 Z" fill="#ffffff" />
+                <path d="M25 39.5 L42 46 L35 58 L20 50.5 Z" fill="#e2e8f0" />
+                <path d="M53 33 L42 46 L35 58 L48 45.5 Z" fill="#cbd5e1" />
+            </g>
+            // Pips on front die: top 1
+            <g fill="#0f172a">
+                <ellipse cx="39.2" cy="36.2" rx="2.3" ry="1.7" transform="rotate(-25 39.2 36.2)" />
+                // Left face: 4
+                <circle cx="28.2" cy="43.5" r="1.65" />
+                <circle cx="36.4" cy="46.6" r="1.65" />
+                <circle cx="24.8" cy="49.5" r="1.65" />
+                <circle cx="33.0" cy="52.6" r="1.65" />
+                // Right face: 6 (3x2 grid)
+                <circle cx="43.2" cy="47.2" r="1.35" />
+                <circle cx="40.6" cy="50.7" r="1.35" />
+                <circle cx="38.0" cy="54.2" r="1.35" />
+                <circle cx="47.5" cy="42.4" r="1.35" />
+                <circle cx="44.9" cy="45.9" r="1.35" />
+                <circle cx="42.3" cy="49.4" r="1.35" />
+            </g>
         </svg>
     }
 }
@@ -240,6 +274,17 @@ pub fn IconComplete() -> impl IntoView {
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 11l3 3L22 4" />
             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconMenu() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6.5" x2="20" y2="6.5" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17.5" x2="20" y2="17.5" />
         </svg>
     }
 }

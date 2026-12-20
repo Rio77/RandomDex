@@ -1,5 +1,6 @@
 use crate::components::icons::{
-    FlagAr, FlagUs, FranchiseIcon, IconFilter, IconSearch, IconSoundOff, IconSoundOn, IconTurbo,
+    FlagAr, FlagUs, FranchiseIcon, IconFilter, IconMenu, IconSearch, IconSoundOff, IconSoundOn,
+    IconTurbo,
 };
 use crate::i18n::{t, Language};
 use crate::state::AppState;
@@ -9,6 +10,7 @@ use randomdex_core::Franchise;
 #[component]
 pub fn StudioHeader() -> impl IntoView {
     let state = expect_context::<AppState>();
+    let mobile_menu_open = RwSignal::new(false);
 
     let filter_count = move || state.filter.get().active_filter_count();
     let has_filters = move || filter_count() > 0;
@@ -23,7 +25,7 @@ pub fn StudioHeader() -> impl IntoView {
                 <img src="Img/Logo.png" alt="RandomDex Logo" class="brand-logo" />
                 <div class="brand-title">
                     <span>"RandomDex"</span>
-                    <span class="version-pill">"V2 · RUST"</span>
+                    <span class="version-pill desktop-only">"V2 · RUST"</span>
                 </div>
             </a>
 
@@ -80,7 +82,7 @@ pub fn StudioHeader() -> impl IntoView {
 
             <div class="header-actions">
                 <button
-                    class="icon-btn"
+                    class="icon-btn desktop-only-inline"
                     title=move || t(state.lang.get(), "Buscador global", "Global search")
                     on:click=move |_| state.search_open.set(true)
                 >
@@ -89,7 +91,7 @@ pub fn StudioHeader() -> impl IntoView {
                     <span class="kbd">"Ctrl+K"</span>
                 </button>
                 <button
-                    class="icon-btn"
+                    class="icon-btn desktop-only-inline"
                     class:toggled=has_filters
                     title=move || t(state.lang.get(), "Filtros y pesos", "Filters & weights")
                     on:click=move |_| state.filter_open.set(true)
@@ -117,7 +119,7 @@ pub fn StudioHeader() -> impl IntoView {
                     </Show>
                 </button>
                 <button
-                    class="icon-btn"
+                    class="icon-btn desktop-only-inline"
                     class:toggled=move || state.audio_enabled.get()
                     title="Audio SFX"
                     on:click=move |_| state.audio_enabled.update(|v| *v = !*v)
@@ -130,14 +132,83 @@ pub fn StudioHeader() -> impl IntoView {
                     </Show>
                 </button>
                 <button
-                    class="icon-btn"
+                    class="icon-btn desktop-only-inline"
                     class:toggled=move || state.turbo_mode.get()
                     title=move || t(state.lang.get(), "Modo Turbo (sin animación)", "Turbo Mode (no animation)")
                     on:click=move |_| state.turbo_mode.update(|v| *v = !*v)
                 >
                     <IconTurbo />
                 </button>
+
+                // Compact mobile menu button (Audio, Turbo, Saved Projects)
+                <button
+                    class="icon-btn mobile-only-inline"
+                    class:toggled=move || mobile_menu_open.get()
+                    aria-label=move || t(state.lang.get(), "Menú", "Menu")
+                    on:click=move |_| mobile_menu_open.update(|v| *v = !*v)
+                >
+                    <IconMenu />
+                </button>
             </div>
+
+            <Show when=move || mobile_menu_open.get()>
+                <div class="mobile-menu-popover">
+                    <button
+                        class="mobile-menu-item"
+                        class:active=move || state.audio_enabled.get()
+                        on:click=move |_| state.audio_enabled.update(|v| *v = !*v)
+                    >
+                        <Show
+                            when=move || state.audio_enabled.get()
+                            fallback=move || view! { <IconSoundOff /> }
+                        >
+                            <IconSoundOn />
+                        </Show>
+                        <span>
+                            {move || {
+                                let lang = state.lang.get();
+                                if state.audio_enabled.get() {
+                                    t(lang, "Sonido: Activado", "Sound: On")
+                                } else {
+                                    t(lang, "Sonido: Silenciado", "Sound: Off")
+                                }
+                            }}
+                        </span>
+                    </button>
+                    <button
+                        class="mobile-menu-item"
+                        class:active=move || state.turbo_mode.get()
+                        on:click=move |_| state.turbo_mode.update(|v| *v = !*v)
+                    >
+                        <IconTurbo />
+                        <span>
+                            {move || {
+                                let lang = state.lang.get();
+                                if state.turbo_mode.get() {
+                                    t(lang, "Modo Turbo: Activado", "Turbo Mode: On")
+                                } else {
+                                    t(lang, "Modo Turbo: Apagado", "Turbo Mode: Off")
+                                }
+                            }}
+                        </span>
+                    </button>
+                    <button
+                        class="mobile-menu-item"
+                        on:click=move |_| {
+                            mobile_menu_open.set(false);
+                            state.saved_open.set(true);
+                        }
+                    >
+                        <span>
+                            {move || format!(
+                                "{} ({})",
+                                t(state.lang.get(), "Proyectos guardados", "Saved projects"),
+                                state.saved_blueprints.get().len()
+                            )}
+                        </span>
+                    </button>
+                </div>
+            </Show>
         </header>
     }
 }
