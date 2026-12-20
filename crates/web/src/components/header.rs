@@ -1,4 +1,6 @@
-use crate::components::icons::{FlagAr, FlagUs, FranchiseIcon};
+use crate::components::icons::{
+    FlagAr, FlagUs, FranchiseIcon, IconFilter, IconSearch, IconSoundOff, IconSoundOn, IconTurbo,
+};
 use crate::i18n::{t, Language};
 use crate::state::AppState;
 use leptos::prelude::*;
@@ -82,7 +84,8 @@ pub fn StudioHeader() -> impl IntoView {
                     title=move || t(state.lang.get(), "Buscador global", "Global search")
                     on:click=move |_| state.search_open.set(true)
                 >
-                    <span>{move || t(state.lang.get(), "🔍 Buscar", "🔍 Search")}</span>
+                    <IconSearch />
+                    <span>{move || t(state.lang.get(), "Buscar", "Search")}</span>
                     <span class="kbd">"Ctrl+K"</span>
                 </button>
                 <button
@@ -91,11 +94,14 @@ pub fn StudioHeader() -> impl IntoView {
                     title=move || t(state.lang.get(), "Filtros y pesos", "Filters & weights")
                     on:click=move |_| state.filter_open.set(true)
                 >
-                    {move || {
-                        let n = filter_count();
-                        let base = t(state.lang.get(), "⚙ Filtros", "⚙ Filters");
-                        if n > 0 { format!("{base} ({n})") } else { base.to_string() }
-                    }}
+                    <IconFilter />
+                    <span>
+                        {move || {
+                            let n = filter_count();
+                            let base = t(state.lang.get(), "Filtros", "Filters");
+                            if n > 0 { format!("{base} ({n})") } else { base.to_string() }
+                        }}
+                    </span>
                 </button>
                 <button
                     class="icon-btn lang-toggle-btn"
@@ -116,7 +122,12 @@ pub fn StudioHeader() -> impl IntoView {
                     title="Audio SFX"
                     on:click=move |_| state.audio_enabled.update(|v| *v = !*v)
                 >
-                    {move || if state.audio_enabled.get() { "🔊" } else { "🔇" }}
+                    <Show
+                        when=move || state.audio_enabled.get()
+                        fallback=move || view! { <IconSoundOff /> }
+                    >
+                        <IconSoundOn />
+                    </Show>
                 </button>
                 <button
                     class="icon-btn"
@@ -124,7 +135,7 @@ pub fn StudioHeader() -> impl IntoView {
                     title=move || t(state.lang.get(), "Modo Turbo (sin animación)", "Turbo Mode (no animation)")
                     on:click=move |_| state.turbo_mode.update(|v| *v = !*v)
                 >
-                    "⚡"
+                    <IconTurbo />
                 </button>
             </div>
         </header>

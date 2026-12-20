@@ -7,6 +7,7 @@ mod state;
 use components::{
     blueprint::BlueprintPanel,
     header::StudioHeader,
+    icons::{IconAndroidHead, IconAssemblies},
     inspector::CreatureInspector,
     modals::{AndroidModal, FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal},
     roller::RollerStage,
@@ -130,7 +131,7 @@ fn App() -> impl IntoView {
                         title=move || t(state.lang.get(), "Descargar app Android (.apk)", "Download Android app (.apk)")
                         on:click=move |_| state.android_modal_open.set(true)
                     >
-                        <span>"📱"</span>
+                        <IconAndroidHead />
                         <span>{move || t(state.lang.get(), "Descargar app", "Download app")}</span>
                     </button>
                 </div>
@@ -160,7 +161,10 @@ fn App() -> impl IntoView {
                 </div>
             </Show>
 
-            <main class="studio-grid collapsed">
+            <main
+                class="studio-grid collapsed"
+                class:drawer-open=move || state.blueprint_open.get()
+            >
                 <section class="stage-column">
                     <RollerStage />
                     <CreatureInspector />
@@ -175,7 +179,7 @@ fn App() -> impl IntoView {
                     on:click=move |_| state.blueprint_open.set(true)
                 >
                     <span class="edge-chevron">"‹"</span>
-                    <span class="edge-icon">"🧩"</span>
+                    <span class="edge-icon"><IconAssemblies /></span>
                     <span class="edge-label">
                         {move || t(state.lang.get(), "Ensambles", "Assemblies")}
                     </span>
@@ -185,14 +189,7 @@ fn App() -> impl IntoView {
                 </button>
             </Show>
 
-            // Slide-out right drawer backdrop & panel
-            <Show when=move || state.blueprint_open.get()>
-                <div
-                    class="drawer-backdrop"
-                    on:click=move |_| state.blueprint_open.set(false)
-                ></div>
-            </Show>
-
+            // Non-blocking slide-out right drawer (keeps stage interactive & draggable!)
             <aside
                 class="assemblies-drawer"
                 class:open=move || state.blueprint_open.get()

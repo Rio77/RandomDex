@@ -1,3 +1,4 @@
+use crate::components::icons::{IconDice, IconTargetMode};
 use crate::exporter::export_reference_sheet_png;
 use crate::i18n::{t, template_label, translate_slot_label};
 use crate::state::AppState;
@@ -163,7 +164,13 @@ pub fn BlueprintPanel() -> impl IntoView {
                                                 }
                                             }
                                         >
-                                            <span>{if is_targeted { "🎯" } else { "·" }}</span>
+                                            <span>
+                                                {if is_targeted {
+                                                    view! { <IconTargetMode /> }.into_any()
+                                                } else {
+                                                    view! { "·" }.into_any()
+                                                }}
+                                            </span>
                                             <span>{disp_label}</span>
                                         </button>
 
@@ -174,7 +181,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                                 disabled=locked
                                                 on:click=move |_| state.trigger_roll(Some(idx))
                                             >
-                                                "🎲"
+                                                <IconDice />
                                             </button>
                                             <button
                                                 class="slot-icon-btn"

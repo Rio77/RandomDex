@@ -1,3 +1,4 @@
+use crate::components::icons::{IconComplete, IconDice, IconFreeMode, IconTargetMode};
 use crate::i18n::{t, translate_slot_label};
 use crate::state::{AppState, ReelPhase};
 use leptos::prelude::*;
@@ -78,13 +79,13 @@ pub fn RollerStage() -> impl IntoView {
                     when=move || state.blueprint_open.get()
                     fallback=move || view! {
                         <div class="target-badge">
-                            <span>"🎰"</span>
+                            <IconFreeMode />
                             <strong>{move || t(state.lang.get(), "Modo Libre", "Free Mode")}</strong>
                         </div>
                     }
                 >
                     <div class="target-badge">
-                        <span>"🎯"</span>
+                        <IconTargetMode />
                         <strong>{target_label}</strong>
                         <Show when=move || state.target_slot.get().is_some()>
                             <button
@@ -115,7 +116,8 @@ pub fn RollerStage() -> impl IntoView {
                                 "Automatically fills empty slots in the current assembly",
                             )
                         >
-                            {move || t(state.lang.get(), "✨ Completar", "✨ Complete")}
+                            <IconComplete />
+                            <span>{move || t(state.lang.get(), "Completar", "Complete")}</span>
                         </button>
                     </Show>
                     <button
@@ -123,14 +125,17 @@ pub fn RollerStage() -> impl IntoView {
                         disabled=move || !ready() || is_rolling() || state.is_batch_rolling.get()
                         on:click=move |_| state.trigger_roll(state.target_slot.get_untracked())
                     >
-                        {move || {
-                            let lang = state.lang.get();
-                            if is_rolling() {
-                                t(lang, "🎰 SORTEANDO...", "🎰 ROLLING...")
-                            } else {
-                                t(lang, "🎲 SORTEAR (Espacio)", "🎲 ROLL (Space)")
-                            }
-                        }}
+                        <IconDice />
+                        <span>
+                            {move || {
+                                let lang = state.lang.get();
+                                if is_rolling() {
+                                    t(lang, "SORTEANDO...", "ROLLING...")
+                                } else {
+                                    t(lang, "SORTEAR (Espacio)", "ROLL (Space)")
+                                }
+                            }}
+                        </span>
                     </button>
                 </div>
             </div>

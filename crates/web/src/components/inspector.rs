@@ -1,4 +1,4 @@
-use crate::components::icons::FranchiseIcon;
+use crate::components::icons::{FranchiseIcon, IconAssemblies};
 use crate::i18n::{pokemon_stat_labels, t, translate_slot_label, Language};
 use crate::state::AppState;
 use leptos::prelude::*;
@@ -112,30 +112,6 @@ pub fn CreatureInspector() -> impl IntoView {
                                         {t(lang, "🤖 Enviar 4 piezas a Mecha", "🤖 Send 4 parts to Mecha")}
                                     </button>
                                 </Show>
-                                {if let Some(ref url) = img_url {
-                                    let lb_url = url.clone();
-                                    let lb_name = active_name.clone();
-                                    view! {
-                                        <button
-                                            class="btn-secondary"
-                                            on:click=move |_| {
-                                                let matched_idx = gallery_for_zoom
-                                                    .with_value(|list| list.iter().position(|g| g.url == lb_url));
-                                                if let Some(idx) = matched_idx {
-                                                    gallery_for_zoom.with_value(|list| {
-                                                        state.open_gallery_lightbox(list.clone(), idx);
-                                                    });
-                                                } else {
-                                                    state.open_single_lightbox(lb_url.clone(), lb_name.clone());
-                                                }
-                                            }
-                                        >
-                                            "🔎 Zoom"
-                                        </button>
-                                    }.into_any()
-                                } else {
-                                    view! { <span></span> }.into_any()
-                                }}
                             </div>
                         </div>
 
@@ -248,11 +224,14 @@ pub fn CreatureInspector() -> impl IntoView {
                                             style="width:fit-content;"
                                             on:click=move |_| state.blueprint_open.set(true)
                                         >
-                                            {t(
-                                                lang,
-                                                "🧩 Abrir Ensambles para asignar partes",
-                                                "🧩 Open Assemblies to assign parts",
-                                            )}
+                                            <IconAssemblies />
+                                            <span>
+                                                {t(
+                                                    lang,
+                                                    "Abrir Ensambles para asignar partes",
+                                                    "Open Assemblies to assign parts",
+                                                )}
+                                            </span>
                                         </button>
                                     }
                                 >

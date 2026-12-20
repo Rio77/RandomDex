@@ -118,3 +118,128 @@ pub fn FlagUs() -> impl IntoView {
         </svg>
     }
 }
+
+/// Monochrome grayscale Android head (Bugdroid) icon.
+#[component]
+pub fn IconAndroidHead() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M16.95 7.45l1.62-2.8a.55.55 0 0 0-.95-.55l-1.66 2.87a10.4 10.4 0 0 0-7.92 0L6.38 4.1a.55.55 0 0 0-.95.55l1.62 2.8A8.6 8.6 0 0 0 3.2 14.8v1.2h17.6v-1.2a8.6 8.6 0 0 0-3.85-7.35ZM8.6 12.6a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Zm6.8 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconSearch() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7.5" />
+            <line x1="20.5" y1="20.5" x2="16.4" y2="16.4" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconFilter() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="7" y1="12" x2="17" y2="12" />
+            <line x1="10" y1="18" x2="14" y2="18" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconSoundOn() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M18.8 5.5a9.2 9.2 0 0 1 0 13" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconSoundOff() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" opacity="0.65" />
+            <line x1="22" y1="9" x2="16" y2="15" />
+            <line x1="16" y1="9" x2="22" y2="15" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconTurbo() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconDice() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconFreeMode() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="16 3 21 3 21 8" />
+            <line x1="4" y1="20" x2="21" y2="3" />
+            <polyline points="21 16 21 21 16 21" />
+            <line x1="15" y1="15" x2="21" y2="21" />
+            <line x1="4" y1="4" x2="9" y2="9" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconTargetMode() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="3" />
+            <line x1="12" y1="2" x2="12" y2="5" />
+            <line x1="12" y1="19" x2="12" y2="22" />
+            <line x1="2" y1="12" x2="5" y2="12" />
+            <line x1="19" y1="12" x2="22" y2="12" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconAssemblies() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconComplete() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+        </svg>
+    }
+}
