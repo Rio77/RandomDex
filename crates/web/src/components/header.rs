@@ -1,6 +1,6 @@
 use crate::components::icons::{
-    FlagAr, FlagUs, FranchiseIcon, IconFilter, IconMenu, IconSearch, IconSoundOff, IconSoundOn,
-    IconTurbo,
+    FlagAr, FlagUs, FranchiseIcon, IconAndroidHead, IconFilter, IconMenu, IconSearch, IconSoundOff,
+    IconSoundOn, IconTurbo,
 };
 use crate::i18n::{t, Language};
 use crate::state::AppState;
@@ -17,17 +17,40 @@ pub fn StudioHeader() -> impl IntoView {
 
     view! {
         <header class="studio-header">
-            <a
-                href="./"
-                class="brand brand-link"
-                title=move || t(state.lang.get(), "Ir a la página principal", "Go to home page")
-            >
-                <img src="Img/Logo.png" alt="RandomDex Logo" class="brand-logo" />
-                <div class="brand-title">
-                    <span>"RandomDex"</span>
-                    <span class="version-pill desktop-only">"V2 · RUST"</span>
-                </div>
-            </a>
+            <div class="brand-group">
+                <Show
+                    when=move || !state.is_android_app
+                    fallback=move || view! {
+                        <div class="brand">
+                            <img src="Img/Logo.png" alt="RandomDex Logo" class="brand-logo" />
+                            <div class="brand-title">
+                                <span>"RandomDex"</span>
+                                <span class="version-pill desktop-only">"V2 · RUST"</span>
+                            </div>
+                        </div>
+                    }
+                >
+                    <a
+                        href="./"
+                        class="brand brand-link"
+                        title=move || t(state.lang.get(), "Ir a la página principal", "Go to home page")
+                    >
+                        <img src="Img/Logo.png" alt="RandomDex Logo" class="brand-logo" />
+                        <div class="brand-title">
+                            <span>"RandomDex"</span>
+                            <span class="version-pill desktop-only">"V2 · RUST"</span>
+                        </div>
+                    </a>
+                    <button
+                        class="icon-btn header-app-btn"
+                        title=move || t(state.lang.get(), "Descargar app Android (.apk)", "Download Android app (.apk)")
+                        on:click=move |_| state.android_modal_open.set(true)
+                    >
+                        <IconAndroidHead />
+                        <span>"App"</span>
+                    </button>
+                </Show>
+            </div>
 
             <nav class="franchise-bar" aria-label=move || t(state.lang.get(), "Universos activos", "Active universes")>
                 {Franchise::ALL

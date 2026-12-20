@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-20T21:48:31.736654500+00:00",
+  "updated_at": "2026-12-20T23:46:45.384461500+00:00",
   "total": 12658,
   "franchises": {
     "digimon": {
@@ -8,25 +8,25 @@
       "file": "data/digimon.json",
       "updated_at": "2026-12-20T19:34:28.649953900+00:00"
     },
-    "pokemon": {
-      "count": 1312,
-      "file": "data/pokemon.json",
-      "updated_at": "2026-12-20T19:34:28.649953900+00:00"
-    },
     "medabots": {
       "count": 140,
       "file": "data/medabots.json",
       "updated_at": "2026-12-20T20:08:35.177972500+00:00"
     },
-    "yu_gi_oh": {
-      "count": 9470,
-      "file": "data/yugioh.json",
-      "updated_at": "2026-12-20T21:48:31.736654500+00:00"
-    },
     "monster_hunter": {
       "count": 336,
       "file": "data/monster_hunter.json",
       "updated_at": "2026-12-20T20:08:40.859026300+00:00"
+    },
+    "pokemon": {
+      "count": 1312,
+      "file": "data/pokemon.json",
+      "updated_at": "2026-12-20T23:46:45.384461500+00:00"
+    },
+    "yu_gi_oh": {
+      "count": 9470,
+      "file": "data/yugioh.json",
+      "updated_at": "2026-12-20T21:48:31.736654500+00:00"
     }
   }
 }

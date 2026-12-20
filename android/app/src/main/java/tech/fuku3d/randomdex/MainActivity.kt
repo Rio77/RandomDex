@@ -54,7 +54,10 @@ class MainActivity : ComponentActivity() {
                 setSupportZoom(false)
                 textZoom = 100
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                cacheMode = WebSettings.LOAD_NO_CACHE
             }
+            // Purge any leftover disk image cache from previous sessions (preserves localStorage).
+            clearCache(true)
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
@@ -96,7 +99,13 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    override fun onStop() {
+        webView.clearCache(true)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        webView.clearCache(true)
         webView.destroy()
         super.onDestroy()
     }

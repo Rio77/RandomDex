@@ -15,12 +15,25 @@ pub fn CreatureInspector() -> impl IntoView {
             fallback=move || view! {
                 <section class="panel empty-stage">
                     <h2>"Creature Forge Studio"</h2>
-                    <p>
-                        {move || t(
-                            state.lang.get(),
-                            "Explora Pokémon, Digimon, Yu-Gi-Oh!, Medabots y Monster Hunter con ruleta animada y búsqueda instantánea. Abre «🧩 Ensambles» arriba cuando quieras armar fusiones o láminas de referencia.",
-                            "Explore Pokémon, Digimon, Yu-Gi-Oh!, Medabots, and Monster Hunter with an animated roulette and instant search. Open «🧩 Assemblies» above whenever you want to build fusions or reference sheets.",
-                        )}
+                    <p class="empty-stage-desc">
+                        {move || {
+                            let lang = state.lang.get();
+                            view! {
+                                <>
+                                    {t(
+                                        lang,
+                                        "Explora Pokémon, Digimon, Yu-Gi-Oh!, Medabots y Monster Hunter con ruleta animada y búsqueda instantánea. Abre «",
+                                        "Explore Pokémon, Digimon, Yu-Gi-Oh!, Medabots, and Monster Hunter with an animated roulette and instant search. Open «",
+                                    )}
+                                    <span class="inline-icon-wrap"><IconAssemblies /></span>
+                                    {t(
+                                        lang,
+                                        " Ensambles» arriba cuando quieras armar fusiones o láminas de referencia.",
+                                        " Assemblies» above whenever you want to build fusions or reference sheets.",
+                                    )}
+                                </>
+                            }
+                        }}
                     </p>
                     <div class="tag-row" style="justify-content:center; margin-top:6px;">
                         {Franchise::ALL
@@ -56,8 +69,10 @@ pub fn CreatureInspector() -> impl IntoView {
                 let accent = creature.franchise.accent_color();
                 let c_for_drag = creature.id.clone();
                 let c_for_assign = StoredValue::new(creature.id.clone());
+                let c_for_assign_hdr = StoredValue::new((creature.id.clone(), creature.name.clone()));
                 let c_for_meda = StoredValue::new(creature.clone());
                 let has_secondary = creature.secondary_image.is_some();
+                let is_shiny_active = creature.franchise == Franchise::Pokemon && use_sec;
                 let active_name = creature.name.clone();
 
                 let secondary_label = match creature.franchise {
@@ -79,10 +94,15 @@ pub fn CreatureInspector() -> impl IntoView {
                     <section class="panel inspector-card" data-nonce=nonce>
                         <div class="inspector-header">
                             <div class="inspector-title-wrap">
-                                <span class="franchise-chip" style=format!("background:{accent}")>
-                                    <FranchiseIcon franchise=creature.franchise />
-                                    <span>{creature.franchise.display_name()}</span>
-                                </span>
+                                <div class="chip-row">
+                                    <span class="franchise-chip" style=format!("background:{accent}")>
+                                        <FranchiseIcon franchise=creature.franchise />
+                                        <span>{creature.franchise.display_name()}</span>
+                                    </span>
+                                    <Show when=move || is_shiny_active>
+                                        <span class="shiny-badge">"✨ Shiny"</span>
+                                    </Show>
+                                </div>
                                 <h2 class="creature-title">{creature.name.clone()}</h2>
                                 <div class="creature-subtitle">
                                     {format!(
@@ -101,7 +121,23 @@ pub fn CreatureInspector() -> impl IntoView {
                                 </div>
                             </div>
 
-                            <div class="roller-buttons">
+                            <div class="roller-buttons inspector-actions">
+                                <button
+                                    class="btn-secondary assign-trigger-btn"
+                                    title=t(
+                                        lang,
+                                        "Abrir Ensambles y elegir una parte para asignar esta criatura",
+                                        "Open Assemblies and tap a slot to assign this creature",
+                                    )
+                                    on:click=move |_| {
+                                        c_for_assign_hdr.with_value(|(cid, cname)| {
+                                            state.start_assign_creature(cid.clone(), cname.clone());
+                                        });
+                                    }
+                                >
+                                    <IconAssemblies />
+                                    <span>{t(lang, "Asignar", "Assign")}</span>
+                                </button>
                                 <Show when=move || creature.franchise == Franchise::Medabots>
                                     <button
                                         class="btn-secondary"
@@ -216,25 +252,7 @@ pub fn CreatureInspector() -> impl IntoView {
 
                                 {render_franchise_details(&creature, state, lang)}
 
-                                <Show
-                                    when=move || state.blueprint_open.get()
-                                    fallback=move || view! {
-                                        <button
-                                            class="mini-btn"
-                                            style="width:fit-content;"
-                                            on:click=move |_| state.blueprint_open.set(true)
-                                        >
-                                            <IconAssemblies />
-                                            <span>
-                                                {t(
-                                                    lang,
-                                                    "Abrir Ensambles para asignar partes",
-                                                    "Open Assemblies to assign parts",
-                                                )}
-                                            </span>
-                                        </button>
-                                    }
-                                >
+                                <Show when=move || state.blueprint_open.get()>
                                     <div class="assign-box">
                                         <div class="meta-label">
                                             {t(

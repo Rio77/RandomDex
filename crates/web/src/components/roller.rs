@@ -1,4 +1,4 @@
-use crate::components::icons::{IconComplete, IconDice, IconFreeMode, IconTargetMode};
+use crate::components::icons::{IconComplete, IconFreeMode, IconTargetMode};
 use crate::i18n::{t, translate_slot_label};
 use crate::state::{AppState, ReelPhase};
 use leptos::prelude::*;
@@ -78,18 +78,45 @@ pub fn RollerStage() -> impl IntoView {
                 <Show
                     when=move || state.blueprint_open.get()
                     fallback=move || view! {
-                        <div class="target-badge">
+                        <button
+                            type="button"
+                            class="target-badge target-badge-btn"
+                            title=move || t(
+                                state.lang.get(),
+                                "Cambiar a modo Auto (abrir Ensambles)",
+                                "Switch to Auto mode (open Assemblies)",
+                            )
+                            on:click=move |_| {
+                                state.blueprint_open.set(true);
+                                state.target_slot.set(None);
+                            }
+                        >
                             <IconFreeMode />
                             <strong>{move || t(state.lang.get(), "Modo Libre", "Free Mode")}</strong>
-                        </div>
+                        </button>
                     }
                 >
-                    <div class="target-badge">
-                        <IconTargetMode />
-                        <strong>{target_label}</strong>
+                    <div class="target-badge-group">
+                        <button
+                            type="button"
+                            class="target-badge target-badge-btn active"
+                            title=move || t(
+                                state.lang.get(),
+                                "Cambiar a Modo Libre (ocultar Ensambles)",
+                                "Switch to Free Mode (hide Assemblies)",
+                            )
+                            on:click=move |_| {
+                                state.blueprint_open.set(false);
+                                state.target_slot.set(None);
+                            }
+                        >
+                            <IconTargetMode />
+                            <strong>{target_label}</strong>
+                        </button>
                         <Show when=move || state.target_slot.get().is_some()>
                             <button
-                                class="slot-icon-btn"
+                                type="button"
+                                class="slot-icon-btn target-clear-btn"
                                 title=move || t(state.lang.get(), "Volver a selección automática", "Back to auto target")
                                 on:click=move |_| state.target_slot.set(None)
                             >
@@ -125,16 +152,21 @@ pub fn RollerStage() -> impl IntoView {
                         disabled=move || !ready() || is_rolling() || state.is_batch_rolling.get()
                         on:click=move |_| state.trigger_roll(state.target_slot.get_untracked())
                     >
-                        <IconDice />
+                        <span class="dice-emoji" aria-hidden="true">"🎲"</span>
                         <span>
                             {move || {
                                 let lang = state.lang.get();
                                 if is_rolling() {
                                     t(lang, "SORTEANDO...", "ROLLING...")
                                 } else {
-                                    t(lang, "SORTEAR (Espacio)", "ROLL (Space)")
+                                    t(lang, "SORTEAR", "ROLL")
                                 }
                             }}
+                            <Show when=move || !state.is_android_app && !is_rolling()>
+                                <span class="desktop-only-inline">
+                                    {move || t(state.lang.get(), " (Espacio)", " (Space)")}
+                                </span>
+                            </Show>
                         </span>
                     </button>
                 </div>
@@ -213,12 +245,17 @@ pub fn RollerStage() -> impl IntoView {
                                         && selected_pos.unwrap_or(winner_pos) == pos;
                                     let is_original_winner =
                                         phase == ReelPhase::Revealing && pos == winner_pos;
-                                    let img_url = c.resolve_image_url(&ygo_base, false, ygo_direct);
+                                    let img_url = c.reel_thumb_url(&ygo_base, ygo_direct);
                                     let accent = c.franchise.accent_color();
                                     let badge = c.franchise.short_badge();
                                     let cname = c.name.clone();
                                     let cid = c.id.clone();
                                     let cname_pick = c.name.clone();
+                                    let img_loading = if (pos as i32 - winner_pos as i32).abs() <= 5 {
+                                        "eager"
+                                    } else {
+                                        "lazy"
+                                    };
 
                                     Some(view! {
                                         <button
@@ -245,7 +282,7 @@ pub fn RollerStage() -> impl IntoView {
                                         >
                                             {match img_url {
                                                 Some(src) => view! {
-                                                    <img src=src alt=cname.clone() loading="eager" />
+                                                    <img src=src alt=cname.clone() loading=img_loading decoding="async" />
                                                 }.into_any(),
                                                 None => view! {
                                                     <div class="reel-card-monogram">{badge}</div>

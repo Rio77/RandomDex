@@ -162,32 +162,54 @@ pub async fn fetch_all(client: &Client) -> Result<Vec<Creature>> {
         .context("PokéAPI GraphQL returned empty data")?
         .pokemon;
 
-    // Map species_id -> default slug and display info for evolution chains
+    // First pass: map species_id -> default slug for consistent alternate form labels
     let mut default_slug_by_species: HashMap<u32, String> = HashMap::new();
-    let mut chain_members: HashMap<u32, Vec<(u32, String, String)>> = HashMap::new();
-
     for p in &raw_list {
         if p.is_default {
             default_slug_by_species.insert(p.pokemon_species_id, p.name.clone());
-            let spanish_name = p
-                .pokemonspecy
-                .as_ref()
-                .and_then(|s| s.pokemonspeciesnames.first())
-                .map(|n| n.name.clone())
-                .unwrap_or_else(|| title_case(&p.name));
+        }
+    }
 
-            if let Some(chain_id) = p.pokemonspecy.as_ref().and_then(|s| s.evolution_chain_id) {
-                chain_members
-                    .entry(chain_id)
-                    .or_default()
-                    .push((p.pokemon_species_id, p.id.to_string(), spanish_name));
-            }
+    // Second pass: collect ALL non-excluded forms (including Mega, Gmax, regional forms)
+    let mut chain_members: HashMap<u32, Vec<(u32, bool, u32, String)>> = HashMap::new();
+    for p in &raw_list {
+        if is_excluded_form(&p.name, p.is_default) {
+            continue;
+        }
+        let species_name = p
+            .pokemonspecy
+            .as_ref()
+            .and_then(|s| s.pokemonspeciesnames.first())
+            .map(|n| n.name.clone())
+            .unwrap_or_else(|| title_case(&p.name));
+
+        let base_slug = default_slug_by_species
+            .get(&p.pokemon_species_id)
+            .map(|s| s.as_str())
+            .unwrap_or(p.name.as_str());
+
+        let form_label = if !p.is_default {
+            format_form_label(&p.name, base_slug)
+        } else {
+            None
+        };
+
+        let display_name = match form_label {
+            Some(label) => format!("{species_name} ({label})"),
+            None => species_name,
+        };
+
+        if let Some(chain_id) = p.pokemonspecy.as_ref().and_then(|s| s.evolution_chain_id) {
+            chain_members
+                .entry(chain_id)
+                .or_default()
+                .push((p.pokemon_species_id, !p.is_default, p.id, display_name));
         }
     }
 
     for members in chain_members.values_mut() {
-        members.sort_by_key(|(sp_id, _, _)| *sp_id);
-        members.dedup_by_key(|(sp_id, _, _)| *sp_id);
+        members.sort_by_key(|(sp_id, is_alt, id, _)| (*sp_id, *is_alt, *id));
+        members.dedup_by_key(|(_, _, id, _)| *id);
     }
 
     let mut creatures = Vec::with_capacity(raw_list.len());
@@ -261,7 +283,7 @@ pub async fn fetch_all(client: &Client) -> Result<Vec<Creature>> {
                 } else {
                     members
                         .iter()
-                        .map(|(_, evo_id, evo_name)| EvoRef {
+                        .map(|(_, _, evo_id, evo_name)| EvoRef {
                             id: format!("pkmn:{evo_id}"),
                             name: evo_name.clone(),
                             image: Some(format!(

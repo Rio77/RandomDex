@@ -61,10 +61,12 @@ pub struct AppState {
     pub current_id: RwSignal<Option<String>>,
     pub use_secondary_img: RwSignal<bool>,
     pub reveal_nonce: RwSignal<u64>,
+    pub pending_assign_id: RwSignal<Option<String>>,
 
     pub reel_phase: RwSignal<ReelPhase>,
     pub reel_items: RwSignal<Vec<usize>>,
     pub reel_winner_pos: RwSignal<usize>,
+    pub reel_winner_shiny: RwSignal<bool>,
     pub reel_shifted: RwSignal<bool>,
     pub reel_browse_offset: RwSignal<i32>,
     pub selected_reel_pos: RwSignal<Option<usize>>,
@@ -137,9 +139,11 @@ impl AppState {
             current_id: RwSignal::new(None),
             use_secondary_img: RwSignal::new(false),
             reveal_nonce: RwSignal::new(0),
+            pending_assign_id: RwSignal::new(None),
             reel_phase: RwSignal::new(ReelPhase::Idle),
             reel_items: RwSignal::new(Vec::new()),
             reel_winner_pos: RwSignal::new(20),
+            reel_winner_shiny: RwSignal::new(false),
             reel_shifted: RwSignal::new(false),
             reel_browse_offset: RwSignal::new(0),
             selected_reel_pos: RwSignal::new(None),
@@ -394,6 +398,43 @@ impl AppState {
         }
     }
 
+    pub fn start_assign_creature(&self, creature_id: String, creature_name: String) {
+        self.pending_assign_id.set(Some(creature_id));
+        self.blueprint_open.set(true);
+        let lang = self.lang.get_untracked();
+        self.show_toast(format!(
+            "{} «{creature_name}»",
+            t(lang, "Toca una parte para asignar", "Tap a slot to assign")
+        ));
+    }
+
+    pub fn complete_pending_assign(&self, slot_idx: usize) {
+        let Some(cid) = self.pending_assign_id.get_untracked() else {
+            return;
+        };
+        let is_locked = self
+            .blueprint
+            .get_untracked()
+            .slots
+            .get(slot_idx)
+            .map(|s| s.locked)
+            .unwrap_or(true);
+        if is_locked {
+            let lang = self.lang.get_untracked();
+            self.show_toast(
+                t(
+                    lang,
+                    "Ese slot está bloqueado. Elige uno desbloqueado.",
+                    "That slot is locked. Pick an unlocked slot.",
+                )
+                .to_string(),
+            );
+            return;
+        }
+        self.pending_assign_id.set(None);
+        self.assign_creature_to_slot(slot_idx, cid);
+    }
+
     pub fn send_medabot_parts_to_mecha(&self, creature: &Creature) {
         let FranchiseDetails::Medabots {
             head,
@@ -465,6 +506,7 @@ impl AppState {
             let list = self.creatures.get_untracked();
             if let Some(winner) = list.get(winner_idx) {
                 let wid = winner.id.clone();
+                let winner_shiny = self.reel_winner_shiny.get_untracked();
                 let assign_slot = if self.blueprint_open.get_untracked() {
                     self.target_slot
                         .get_untracked()
@@ -477,7 +519,7 @@ impl AppState {
                 self.selected_reel_pos.set(Some(winner_pos));
                 self.last_rolled_slot.set(assign_slot);
                 self.current_id.set(Some(wid.clone()));
-                self.use_secondary_img.set(false);
+                self.use_secondary_img.set(winner_shiny);
                 self.reveal_nonce.update(|n| *n += 1);
                 self.reel_phase.set(ReelPhase::Revealing);
                 if let Some(slot_idx) = assign_slot {
@@ -517,6 +559,7 @@ impl AppState {
             return;
         };
         let winner = creatures[winner_idx].clone();
+        let winner_shiny = roll_is_shiny(&winner, &mut roller);
         let resolved_slot = if bp_open {
             explicit_slot.or_else(|| self.blueprint.get_untracked().first_empty_unlocked_index())
         } else {
@@ -527,6 +570,7 @@ impl AppState {
         let token = self.roll_token.get_untracked() + 1;
         self.roll_token.set(token);
         self.reel_browse_offset.set(0);
+        self.reel_winner_shiny.set(winner_shiny);
 
         if instant {
             self.reel_items.set(vec![winner_idx]);
@@ -535,7 +579,7 @@ impl AppState {
             self.selected_reel_pos.set(Some(0));
             self.last_rolled_slot.set(resolved_slot);
             self.current_id.set(Some(winner.id.clone()));
-            self.use_secondary_img.set(false);
+            self.use_secondary_img.set(winner_shiny);
             self.reveal_nonce.update(|n| *n += 1);
             self.reel_phase.set(ReelPhase::Revealing);
             audio::play_reveal_chime(self.audio_enabled.get_untracked(), winner.franchise);
@@ -545,8 +589,11 @@ impl AppState {
             return;
         }
 
-        let reel_count = 41usize;
-        let landing_pos = 20usize;
+        let (reel_count, landing_pos) = if self.is_android_app {
+            (21usize, 10usize)
+        } else {
+            (41usize, 20usize)
+        };
         let reel =
             roller.build_weighted_reel(&creatures, &candidates, &filter, winner_idx, reel_count, landing_pos);
         self.reel_shifted.set(false);
@@ -573,7 +620,7 @@ impl AppState {
             self.selected_reel_pos.set(Some(landing_pos));
             self.last_rolled_slot.set(resolved_slot);
             self.current_id.set(Some(wid.clone()));
-            self.use_secondary_img.set(false);
+            self.use_secondary_img.set(winner_shiny);
             self.reveal_nonce.update(|n| *n += 1);
             self.reel_phase.set(ReelPhase::Revealing);
             audio::play_reveal_chime(self.audio_enabled.get_untracked(), w_franchise);
@@ -638,9 +685,10 @@ impl AppState {
                 let candidates = filter_creatures(&creatures, &filter);
                 if let Some(w_idx) = roller.pick_weighted_index(&creatures, &candidates, &filter) {
                     let c = &creatures[w_idx];
+                    let is_shiny = roll_is_shiny(c, &mut roller);
                     self.assign_slot_silent(slot_idx, c.id.clone());
                     self.current_id.set(Some(c.id.clone()));
-                    self.use_secondary_img.set(false);
+                    self.use_secondary_img.set(is_shiny);
                     self.reveal_nonce.update(|n| *n += 1);
                     self.reel_phase.set(ReelPhase::Revealing);
                     last_f = Some(c.franchise);
@@ -721,6 +769,12 @@ fn prefers_reduced_motion() -> bool {
         .and_then(|w| w.match_media("(prefers-reduced-motion: reduce)").ok().flatten())
         .map(|m| m.matches())
         .unwrap_or(false)
+}
+
+fn roll_is_shiny(creature: &Creature, roller: &mut SeededRoller) -> bool {
+    creature.franchise == Franchise::Pokemon
+        && creature.secondary_image.is_some()
+        && roller.roll_chance(0.35)
 }
 
 fn detect_android_app() -> bool {

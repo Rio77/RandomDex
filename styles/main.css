@@ -72,11 +72,34 @@ button, input, select, textarea {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.brand-group {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-width: 0;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  justify-self: start;
+}
+
+.header-app-btn {
+  margin-left: 16px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(14, 19, 31, 0.92);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-main);
+  flex-shrink: 0;
+}
+
+.header-app-btn:hover {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.14);
 }
 
 .brand-link {
@@ -312,19 +335,46 @@ button, input, select, textarea {
   vertical-align: middle;
 }
 
-.btn-primary .dice-icon {
-  width: 22px;
-  height: 22px;
+.dice-emoji {
+  font-size: 1.15rem;
+  line-height: 1;
 }
 
-.slot-icon-btn .ui-icon {
-  width: 14px;
-  height: 14px;
+.inline-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 2px;
 }
 
-.slot-icon-btn .dice-icon {
-  width: 17px;
-  height: 17px;
+.target-badge-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.target-badge-btn {
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.target-badge-btn:hover {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--text-main);
+}
+
+.target-badge-btn.active {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-subtle));
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.target-clear-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-elev);
 }
 
 .desktop-only { display: inline-flex; }
@@ -739,7 +789,7 @@ button, input, select, textarea {
 
 .inspector-header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
@@ -750,6 +800,40 @@ button, input, select, textarea {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.inspector-actions {
+  flex-shrink: 0;
+  justify-content: flex-end;
+}
+
+.assign-trigger-btn {
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.shiny-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #1e1b4b;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
 }
 
 .franchise-chip {
@@ -1249,20 +1333,49 @@ button, input, select, textarea {
   pointer-events: auto;
 }
 
-/* Collapse handle attached to the LEFT outer edge of the open drawer */
+/* Collapse handle attached to the LEFT outer edge of the open drawer (compact arrow only) */
 .drawer-collapse-tab {
   position: absolute;
-  left: -34px;
+  left: -22px;
   right: auto;
   top: 50%;
   transform: translateY(-50%);
-  padding: 16px 8px 16px 10px;
-  border-radius: 14px 0 0 14px;
+  width: 22px;
+  padding: 14px 3px;
+  border-radius: 10px 0 0 10px;
   border-right: none;
+  justify-content: center;
 }
 
 .drawer-collapse-tab:hover {
-  padding-left: 12px;
+  padding-left: 3px;
+}
+
+.pending-assign-banner {
+  margin: 10px 12px 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.slot-card.awaiting-assign {
+  cursor: pointer;
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(56, 189, 248, 0.08);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.2);
+}
+
+.slot-card.awaiting-assign:hover {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.18);
 }
 
 .blueprint-panel {
@@ -1897,7 +2010,21 @@ button, input, select, textarea {
     flex-direction: column;
     align-items: stretch;
   }
-  .target-badge {
+  .header-app-btn {
+    margin-left: 10px;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+  .inspector-actions .btn-secondary {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+  .target-badge-group {
+    width: 100%;
+    justify-content: center;
+  }
+  .target-badge-btn {
     justify-content: center;
   }
   .roller-buttons {

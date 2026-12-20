@@ -42,7 +42,9 @@ pub fn SearchModal() -> impl IntoView {
                 <div class="modal-card" on:click=move |ev| ev.stop_propagation()>
                     <div class="modal-head">
                         <h3>{move || t(state.lang.get(), "Buscador Global (5 Universos)", "Global Search (5 Universes)")}</h3>
-                        <button class="mini-btn" on:click=move |_| state.search_open.set(false)>"Esc"</button>
+                        <button class="mini-btn" on:click=move |_| state.search_open.set(false)>
+                            {move || t(state.lang.get(), "Cerrar", "Close")}
+                        </button>
                     </div>
                     <div class="modal-body">
                         <input

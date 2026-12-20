@@ -227,6 +227,32 @@ impl Creature {
         Some(raw.to_string())
     }
 
+    /// Lightweight thumbnail URL for horizontal roulette cards so spins decode tiny
+    /// bitmaps instead of full high-resolution official artwork (major RAM/cache saver).
+    pub fn reel_thumb_url(&self, ygo_base_url: &str, allow_ygo_direct: bool) -> Option<String> {
+        match self.franchise {
+            Franchise::Pokemon => {
+                let raw_id = self.id.strip_prefix("pkmn:").unwrap_or("");
+                if !raw_id.is_empty() {
+                    Some(format!(
+                        "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{raw_id}.png"
+                    ))
+                } else {
+                    self.resolve_image_url(ygo_base_url, false, allow_ygo_direct)
+                }
+            }
+            Franchise::MonsterHunter => {
+                if let Some(ref icon) = self.secondary_image {
+                    if !icon.is_empty() {
+                        return Some(icon.clone());
+                    }
+                }
+                self.resolve_image_url(ygo_base_url, false, allow_ygo_direct)
+            }
+            _ => self.resolve_image_url(ygo_base_url, false, allow_ygo_direct),
+        }
+    }
+
     pub fn resolve_ygo_key(key: &str, ygo_base_url: &str, allow_ygo_direct: bool) -> Option<String> {
         let trimmed = ygo_base_url.trim().trim_end_matches('/');
         let k = key.trim_start_matches('/');

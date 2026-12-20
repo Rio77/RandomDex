@@ -8,7 +8,7 @@ use components::{
     blueprint::BlueprintPanel,
     header::StudioHeader,
     icons::{
-        IconAndroidHead, IconAssemblies, IconFilter, IconFreeMode, IconSearch,
+        IconAssemblies, IconFilter, IconFreeMode, IconSearch,
     },
     inspector::CreatureInspector,
     modals::{AndroidModal, FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal},
@@ -70,6 +70,8 @@ fn App() -> impl IntoView {
                     state.filter_open.set(false);
                     state.saved_open.set(false);
                     state.android_modal_open.set(false);
+                } else if state.pending_assign_id.get_untracked().is_some() {
+                    state.pending_assign_id.set(None);
                 } else if state.blueprint_open.get_untracked() {
                     state.blueprint_open.set(false);
                 }
@@ -127,19 +129,6 @@ fn App() -> impl IntoView {
     view! {
         <div class="app-shell">
             <StudioHeader />
-
-            <Show when=move || !state.is_android_app>
-                <div class="floating-app-bar">
-                    <button
-                        class="floating-download-btn"
-                        title=move || t(state.lang.get(), "Descargar app Android (.apk)", "Download Android app (.apk)")
-                        on:click=move |_| state.android_modal_open.set(true)
-                    >
-                        <IconAndroidHead />
-                        <span>{move || t(state.lang.get(), "Descargar app", "Download app")}</span>
-                    </button>
-                </div>
-            </Show>
 
             <Show when=move || state.loading_progress.get() < 100 && state.load_error.get().is_none()>
                 <div class="status-banner">
@@ -202,11 +191,9 @@ fn App() -> impl IntoView {
                 <button
                     class="assemblies-edge-tab drawer-collapse-tab desktop-only-flex"
                     aria-label=move || t(state.lang.get(), "Ocultar Ensambles", "Hide Assemblies")
+                    title=move || t(state.lang.get(), "Ocultar Ensambles", "Hide Assemblies")
                     on:click=move |_| state.blueprint_open.set(false)
                 >
-                    <span class="edge-label">
-                        {move || t(state.lang.get(), "Ocultar", "Hide")}
-                    </span>
                     <span class="edge-chevron">"›"</span>
                 </button>
                 <BlueprintPanel />

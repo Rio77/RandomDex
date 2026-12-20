@@ -1,4 +1,4 @@
-use crate::components::icons::{IconDice, IconTargetMode};
+use crate::components::icons::IconTargetMode;
 use crate::exporter::export_reference_sheet_png;
 use crate::i18n::{t, template_label, translate_slot_label};
 use crate::state::AppState;
@@ -88,6 +88,33 @@ pub fn BlueprintPanel() -> impl IntoView {
                 </div>
             </div>
 
+            <Show when=move || state.pending_assign_id.get().is_some()>
+                <div class="pending-assign-banner">
+                    <span>
+                        {move || {
+                            let lang = state.lang.get();
+                            let name = state
+                                .pending_assign_id
+                                .get()
+                                .and_then(|id| state.get_creature_by_id(&id))
+                                .map(|c| c.name)
+                                .unwrap_or_default();
+                            format!(
+                                "{} «{name}»",
+                                t(lang, "Toca una parte para asignar", "Tap a slot to assign")
+                            )
+                        }}
+                    </span>
+                    <button
+                        type="button"
+                        class="mini-btn"
+                        on:click=move |_| state.pending_assign_id.set(None)
+                    >
+                        {move || t(state.lang.get(), "Cancelar", "Cancel")}
+                    </button>
+                </div>
+            </Show>
+
             <div class="slot-list">
                 {move || {
                     let lang = state.lang.get();
@@ -95,6 +122,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                     let target = state.target_slot.get();
                     let ygo_base = state.ygo_base_url.get();
                     let ygo_direct = state.ygo_allow_direct_preview.get();
+                    let pending_assign = state.pending_assign_id.get().is_some();
                     let is_custom = bp.template == BlueprintTemplate::Custom;
                     let can_remove = bp.slots.len() > 1;
 
@@ -120,8 +148,14 @@ pub fn BlueprintPanel() -> impl IntoView {
                                     class="slot-card"
                                     class:targeted=is_targeted
                                     class:locked=locked
+                                    class:awaiting-assign=pending_assign && !locked
                                     class:drag-over=move || drag_over_idx.get() == Some(idx)
                                     draggable="true"
+                                    on:click=move |_| {
+                                        if state.pending_assign_id.get_untracked().is_some() && !locked {
+                                            state.complete_pending_assign(idx);
+                                        }
+                                    }
                                     on:dragstart=move |ev: web_sys::DragEvent| {
                                         if let Some(dt) = ev.data_transfer() {
                                             let _ = dt.set_data("text/plain", &format!("slot:{idx}"));
@@ -156,7 +190,12 @@ pub fn BlueprintPanel() -> impl IntoView {
                                         <button
                                             class="slot-label-btn"
                                             title=t(lang, "Apuntar próximo sorteo a este slot", "Target next roll to this slot")
-                                            on:click=move |_| {
+                                            on:click=move |ev| {
+                                                if state.pending_assign_id.get_untracked().is_some() && !locked {
+                                                    ev.stop_propagation();
+                                                    state.complete_pending_assign(idx);
+                                                    return;
+                                                }
                                                 if state.target_slot.get_untracked() == Some(idx) {
                                                     state.target_slot.set(None);
                                                 } else {
@@ -174,14 +213,14 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             <span>{disp_label}</span>
                                         </button>
 
-                                        <div class="slot-actions">
+                                        <div class="slot-actions" on:click=move |ev| ev.stop_propagation()>
                                             <button
                                                 class="slot-icon-btn"
                                                 title=t(lang, "Sortear solo este slot", "Roll only this slot")
                                                 disabled=locked
                                                 on:click=move |_| state.trigger_roll(Some(idx))
                                             >
-                                                <IconDice />
+                                                "🎲"
                                             </button>
                                             <button
                                                 class="slot-icon-btn"
@@ -293,6 +332,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                         type="text"
                                         placeholder=t(lang, "Nota (ej. solo los cuernos, metálico...)", "Note (e.g. horns only, metallic...)")
                                         prop:value=note_val
+                                        on:click=move |ev| ev.stop_propagation()
                                         on:input=move |ev| {
                                             let v = event_target_value(&ev);
                                             state.blueprint.update(|b| {

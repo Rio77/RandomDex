@@ -37,6 +37,16 @@ impl SeededRoller {
         self.seed
     }
 
+    pub fn roll_chance(&mut self, probability: f64) -> bool {
+        if probability <= 0.0 {
+            return false;
+        }
+        if probability >= 1.0 {
+            return true;
+        }
+        self.rng.gen_bool(probability)
+    }
+
     /// Picks a creature index fairly from `candidates`.
     /// When multiple franchises are present, selects a franchise proportionally to
     /// `filter.weight_for(franchise)` (equal weight = fair balance across active universes),
