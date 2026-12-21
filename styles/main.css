@@ -584,6 +584,9 @@ button, input, select, textarea {
   background: #06080e;
   border: 1px solid var(--border-subtle);
   overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .reel-viewport::before,
@@ -1134,6 +1137,12 @@ button, input, select, textarea {
   transform: translateY(-2px);
 }
 
+.evo-chip.current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-panel));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
 .evo-chip img {
   width: 86px;
   height: 86px;
@@ -1141,7 +1150,46 @@ button, input, select, textarea {
   border-radius: 6px;
 }
 
-.evo-chip span {
+.evo-chip > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.evo-req {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 100%;
+  margin-top: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.15;
+}
+
+.evo-chip .evo-req-item-icon {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+
+.evo-req-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.evo-req-text {
   max-width: 100%;
   overflow-wrap: anywhere;
 }

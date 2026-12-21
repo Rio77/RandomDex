@@ -1,4 +1,4 @@
-use crate::components::icons::{FranchiseIcon, IconAssemblies};
+use crate::components::icons::{EvoConditionIcon, FranchiseIcon, IconAssemblies};
 use crate::i18n::{pokemon_stat_labels, t, translate_slot_label, Language};
 use crate::state::AppState;
 use leptos::prelude::*;
@@ -355,7 +355,7 @@ fn render_franchise_details(creature: &Creature, state: AppState, lang: Language
                         <div class="meta-value">{abilities.join(", ")}</div>
                     </div>
                     <div class="stats-list">{stat_rows}</div>
-                    {render_evo_strip(t(lang, "Cadena evolutiva", "Evolution Chain"), evos, state, lang)}
+                    {render_evo_strip(t(lang, "Cadena evolutiva", "Evolution Chain"), evos, &creature.id, state, lang)}
                 </>
             }
             .into_any()
@@ -414,8 +414,8 @@ fn render_franchise_details(creature: &Creature, state: AppState, lang: Language
                     } else {
                         view! { <div></div> }.into_any()
                     }}
-                    {render_evo_strip(t(lang, "Evoluciones previas", "Prior Evolutions"), priors, state, lang)}
-                    {render_evo_strip(t(lang, "Evoluciones siguientes", "Next Evolutions"), nexts, state, lang)}
+                    {render_evo_strip(t(lang, "Evoluciones previas", "Prior Evolutions"), priors, &creature.id, state, lang)}
+                    {render_evo_strip(t(lang, "Evoluciones siguientes", "Next Evolutions"), nexts, &creature.id, state, lang)}
                 </>
             }
             .into_any()
@@ -611,7 +611,13 @@ fn render_franchise_details(creature: &Creature, state: AppState, lang: Language
     }
 }
 
-fn render_evo_strip(title: &'static str, evos: Vec<EvoRef>, state: AppState, lang: Language) -> AnyView {
+fn render_evo_strip(
+    title: &'static str,
+    evos: Vec<EvoRef>,
+    current_id: &str,
+    state: AppState,
+    lang: Language,
+) -> AnyView {
     if evos.is_empty() {
         return view! { <div></div> }.into_any();
     }
@@ -622,10 +628,20 @@ fn render_evo_strip(title: &'static str, evos: Vec<EvoRef>, state: AppState, lan
                 {evos
                     .into_iter()
                     .map(|evo| {
+                        let is_current = evo.id == current_id;
                         let eid = evo.id.clone();
+                        let cond_text = if lang.is_en() {
+                            evo.condition_en.clone().or_else(|| evo.condition_es.clone())
+                        } else {
+                            evo.condition_es.clone().or_else(|| evo.condition_en.clone())
+                        };
+                        let cond_icon = evo.condition_icon.clone();
+                        let cond_kind = evo.condition_kind.clone();
+                        let show_trade_icon = cond_kind.as_deref() == Some("trade");
                         view! {
                             <button
                                 class="evo-chip"
+                                class:current=is_current
                                 on:click=move |_| {
                                     if state.get_creature_by_id(&eid).is_some() {
                                         state.inspect_creature(eid.clone());
@@ -643,6 +659,33 @@ fn render_evo_strip(title: &'static str, evos: Vec<EvoRef>, state: AppState, lan
                             >
                                 {evo.image.map(|src| view! { <img src=src alt=evo.name.clone() loading="lazy" /> })}
                                 <span>{evo.name}</span>
+                                {cond_text.map(|txt| view! {
+                                    <div class="evo-req">
+                                        {if let Some(icon_url) = cond_icon {
+                                            view! {
+                                                <>
+                                                    {if show_trade_icon {
+                                                        view! { <EvoConditionIcon kind="trade".to_string() /> }.into_any()
+                                                    } else {
+                                                        view! { <span></span> }.into_any()
+                                                    }}
+                                                    <img
+                                                        src=icon_url
+                                                        class="evo-req-item-icon"
+                                                        alt=""
+                                                        loading="lazy"
+                                                        decoding="async"
+                                                    />
+                                                </>
+                                            }.into_any()
+                                        } else if let Some(k) = cond_kind {
+                                            view! { <EvoConditionIcon kind=k /> }.into_any()
+                                        } else {
+                                            view! { <span></span> }.into_any()
+                                        }}
+                                        <span class="evo-req-text">{txt}</span>
+                                    </div>
+                                })}
                             </button>
                         }
                     })

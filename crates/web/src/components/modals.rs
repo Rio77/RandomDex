@@ -1,10 +1,12 @@
 use crate::components::icons::FranchiseIcon;
 use crate::i18n::t;
 use crate::state::AppState;
+use gloo_timers::future::TimeoutFuture;
 use leptos::prelude::*;
 use randomdex_core::{filter_creatures, search_creatures, Franchise, RollFilter};
 use std::collections::HashSet;
 use wasm_bindgen::JsCast;
+use wasm_bindgen_futures::spawn_local;
 
 const APK_DOWNLOAD_URL: &str =
     "https://github.com/Rio77/RandomDex/releases/latest/download/RandomDex-V2.apk";
@@ -23,6 +25,23 @@ pub fn SearchModal() -> impl IntoView {
     let state = expect_context::<AppState>();
     let query = RwSignal::new(String::new());
     let active_f = RwSignal::new(Option::<Franchise>::None);
+    let input_ref = NodeRef::<leptos::html::Input>::new();
+
+    Effect::new(move |_| {
+        if state.search_open.get() {
+            if let Some(el) = input_ref.get() {
+                let _ = el.focus();
+            }
+            spawn_local(async move {
+                TimeoutFuture::new(30).await;
+                if state.search_open.get_untracked() {
+                    if let Some(el) = input_ref.get_untracked() {
+                        let _ = el.focus();
+                    }
+                }
+            });
+        }
+    });
 
     let hits = Memo::new(move |_| {
         let q = query.get();
@@ -48,6 +67,7 @@ pub fn SearchModal() -> impl IntoView {
                     </div>
                     <div class="modal-body">
                         <input
+                            node_ref=input_ref
                             class="search-input-lg"
                             type="text"
                             autofocus=true

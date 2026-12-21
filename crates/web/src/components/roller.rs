@@ -1,7 +1,9 @@
 use crate::components::icons::{IconComplete, IconFreeMode, IconTargetMode};
 use crate::i18n::{t, translate_slot_label};
 use crate::state::{AppState, ReelPhase};
+use gloo_timers::future::TimeoutFuture;
 use leptos::prelude::*;
+use wasm_bindgen_futures::spawn_local;
 
 const CARD_STRIDE: i32 = 118;
 const HALF_CARD: i32 = 54;
@@ -10,6 +12,12 @@ const LOOP_PAD: usize = 5;
 #[component]
 pub fn RollerStage() -> impl IntoView {
     let state = expect_context::<AppState>();
+
+    let touch_start_x = RwSignal::new(Option::<f64>::None);
+    let touch_start_y = RwSignal::new(Option::<f64>::None);
+    let touch_drag_px = RwSignal::new(0.0_f64);
+    let touch_dragging = RwSignal::new(false);
+    let suppress_click = RwSignal::new(false);
 
     let target_label = move || {
         let lang = state.lang.get();
@@ -51,8 +59,9 @@ pub fn RollerStage() -> impl IntoView {
             0
         };
         let visual_center = real_center + pad;
-        let px = visual_center * CARD_STRIDE + HALF_CARD;
-        format!("transform: translateX(-{px}px);")
+        let drag_px = touch_drag_px.get();
+        let px = (visual_center * CARD_STRIDE + HALF_CARD) as f64 - drag_px;
+        format!("transform: translateX(-{px:.1}px);")
     };
 
     let ready = move || !state.creatures.get().is_empty();
@@ -76,18 +85,18 @@ pub fn RollerStage() -> impl IntoView {
         <section class="panel roller-card">
             <div class="roller-top">
                 <Show
-                    when=move || state.blueprint_open.get()
+                    when=move || state.auto_assign.get()
                     fallback=move || view! {
                         <button
                             type="button"
                             class="target-badge target-badge-btn"
                             title=move || t(
                                 state.lang.get(),
-                                "Cambiar a modo Auto (abrir Ensambles)",
-                                "Switch to Auto mode (open Assemblies)",
+                                "Activar modo Auto (añadir sorteos automáticamente al Ensamble)",
+                                "Enable Auto mode (auto-add rolls to Assembly)",
                             )
                             on:click=move |_| {
-                                state.blueprint_open.set(true);
+                                state.auto_assign.set(true);
                                 state.target_slot.set(None);
                             }
                         >
@@ -102,11 +111,11 @@ pub fn RollerStage() -> impl IntoView {
                             class="target-badge target-badge-btn active"
                             title=move || t(
                                 state.lang.get(),
-                                "Cambiar a Modo Libre (ocultar Ensambles)",
-                                "Switch to Free Mode (hide Assemblies)",
+                                "Volver a Modo Libre",
+                                "Switch back to Free Mode",
                             )
                             on:click=move |_| {
-                                state.blueprint_open.set(false);
+                                state.auto_assign.set(false);
                                 state.target_slot.set(None);
                             }
                         >
@@ -132,7 +141,7 @@ pub fn RollerStage() -> impl IntoView {
                             {move || t(state.lang.get(), "⏭ Saltar", "⏭ Skip")}
                         </button>
                     </Show>
-                    <Show when=move || state.blueprint_open.get()>
+                    <Show when=move || state.blueprint_open.get() || state.auto_assign.get()>
                         <button
                             class="btn-secondary"
                             disabled=move || !ready() || is_rolling() || state.is_batch_rolling.get()
@@ -172,7 +181,84 @@ pub fn RollerStage() -> impl IntoView {
                 </div>
             </div>
 
-            <div class="reel-viewport">
+            <div
+                class="reel-viewport"
+                on:touchstart=move |ev: web_sys::TouchEvent| {
+                    if !can_browse() || ev.touches().length() != 1 {
+                        return;
+                    }
+                    if let Some(t) = ev.touches().get(0) {
+                        touch_start_x.set(Some(t.client_x() as f64));
+                        touch_start_y.set(Some(t.client_y() as f64));
+                        touch_drag_px.set(0.0);
+                        touch_dragging.set(false);
+                        suppress_click.set(false);
+                    }
+                }
+                on:touchmove=move |ev: web_sys::TouchEvent| {
+                    if !can_browse() {
+                        return;
+                    }
+                    let (Some(sx), Some(sy)) = (touch_start_x.get_untracked(), touch_start_y.get_untracked()) else {
+                        return;
+                    };
+                    let Some(t) = ev.touches().get(0) else {
+                        return;
+                    };
+                    let cx = t.client_x() as f64;
+                    let cy = t.client_y() as f64;
+                    let mut dx = cx - sx;
+                    let dy = cy - sy;
+
+                    if !touch_dragging.get_untracked() {
+                        if dx.abs() > 8.0 && dx.abs() > dy.abs() {
+                            touch_dragging.set(true);
+                            suppress_click.set(true);
+                        } else {
+                            return;
+                        }
+                    }
+
+                    ev.prevent_default();
+                    let stride = CARD_STRIDE as f64;
+                    let mut new_sx = sx;
+                    while dx.abs() >= stride {
+                        let dir = if dx > 0.0 { 1.0 } else { -1.0 };
+                        scroll_reel(if dx > 0.0 { -1 } else { 1 });
+                        new_sx += dir * stride;
+                        dx = cx - new_sx;
+                    }
+                    if (new_sx - sx).abs() > 0.0 {
+                        touch_start_x.set(Some(new_sx));
+                    }
+                    touch_drag_px.set(dx);
+                }
+                on:touchend=move |_| {
+                    if touch_dragging.get_untracked() {
+                        let rem = touch_drag_px.get_untracked();
+                        if rem.abs() > 28.0 {
+                            scroll_reel(if rem > 0.0 { -1 } else { 1 });
+                        }
+                    }
+                    touch_drag_px.set(0.0);
+                    touch_dragging.set(false);
+                    touch_start_x.set(None);
+                    touch_start_y.set(None);
+                    if suppress_click.get_untracked() {
+                        spawn_local(async move {
+                            TimeoutFuture::new(120).await;
+                            suppress_click.set(false);
+                        });
+                    }
+                }
+                on:touchcancel=move |_| {
+                    touch_drag_px.set(0.0);
+                    touch_dragging.set(false);
+                    touch_start_x.set(None);
+                    touch_start_y.set(None);
+                    suppress_click.set(false);
+                }
+            >
                 <div class="reel-pointer"></div>
 
                 <Show when=can_browse>
@@ -207,7 +293,7 @@ pub fn RollerStage() -> impl IntoView {
                     <div
                         class="reel-track"
                         class:animating=move || state.reel_shifted.get() && is_rolling()
-                        class:browsing=move || !is_rolling() && state.reel_shifted.get()
+                        class:browsing=move || !is_rolling() && state.reel_shifted.get() && !touch_dragging.get()
                         style=track_style
                     >
                         {move || {
@@ -271,6 +357,9 @@ pub fn RollerStage() -> impl IntoView {
                                                 cname.clone()
                                             }
                                             on:click=move |_| {
+                                                if suppress_click.get_untracked() {
+                                                    return;
+                                                }
                                                 if clickable {
                                                     state.pick_reel_option(
                                                         pos,

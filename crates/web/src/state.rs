@@ -21,6 +21,7 @@ const KEY_YGO_DIRECT: &str = "randomdex_v2_ygo_direct";
 const KEY_AUDIO: &str = "randomdex_v2_audio";
 const KEY_TURBO: &str = "randomdex_v2_turbo";
 const KEY_LANG: &str = "randomdex_v2_lang";
+const KEY_AUTO_ASSIGN: &str = "randomdex_v2_auto_assign";
 const DEFAULT_YGO_R2_URL: &str = "https://randomdex-ygo-proxy.r2-ygo-proxy.workers.dev";
 
 #[derive(Debug, Clone, Deserialize)]
@@ -53,6 +54,7 @@ pub struct AppState {
 
     pub filter: RwSignal<RollFilter>,
     pub blueprint_open: RwSignal<bool>,
+    pub auto_assign: RwSignal<bool>,
     pub blueprint: RwSignal<Blueprint>,
     pub blueprint_tabs: RwSignal<HashMap<BlueprintTemplate, Blueprint>>,
     pub saved_blueprints: RwSignal<Vec<SavedBlueprint>>,
@@ -121,6 +123,11 @@ impl AppState {
         let audio = LocalStorage::get::<bool>(KEY_AUDIO).unwrap_or(true);
         let turbo = LocalStorage::get::<bool>(KEY_TURBO).unwrap_or(false);
         let lang = LocalStorage::get::<Language>(KEY_LANG).unwrap_or(Language::Es);
+        let initial_auto = if open_bp_initially {
+            true
+        } else {
+            LocalStorage::get::<bool>(KEY_AUTO_ASSIGN).unwrap_or(false)
+        };
         let is_android_app = detect_android_app();
 
         let state = Self {
@@ -132,6 +139,7 @@ impl AppState {
             load_error: RwSignal::new(None),
             filter: RwSignal::new(initial_filter),
             blueprint_open: RwSignal::new(open_bp_initially),
+            auto_assign: RwSignal::new(initial_auto),
             blueprint: RwSignal::new(initial_bp),
             blueprint_tabs: RwSignal::new(tabs_map),
             saved_blueprints: RwSignal::new(saved_list),
@@ -200,6 +208,9 @@ impl AppState {
         });
         Effect::new(move |_| {
             let _ = LocalStorage::set(KEY_TURBO, state.turbo_mode.get());
+        });
+        Effect::new(move |_| {
+            let _ = LocalStorage::set(KEY_AUTO_ASSIGN, state.auto_assign.get());
         });
 
         state
@@ -357,7 +368,7 @@ impl AppState {
         self.selected_reel_pos.set(Some(pos));
         self.inspect_creature(creature_id.clone());
 
-        if self.blueprint_open.get_untracked() {
+        if self.auto_assign.get_untracked() {
             if let Some(slot_idx) = self.last_rolled_slot.get_untracked() {
                 let mut updated = false;
                 self.blueprint.update(|bp| {
@@ -507,7 +518,7 @@ impl AppState {
             if let Some(winner) = list.get(winner_idx) {
                 let wid = winner.id.clone();
                 let winner_shiny = self.reel_winner_shiny.get_untracked();
-                let assign_slot = if self.blueprint_open.get_untracked() {
+                let assign_slot = if self.auto_assign.get_untracked() {
                     self.target_slot
                         .get_untracked()
                         .or_else(|| self.blueprint.get_untracked().first_empty_unlocked_index())
@@ -524,6 +535,18 @@ impl AppState {
                 self.reel_phase.set(ReelPhase::Revealing);
                 if let Some(slot_idx) = assign_slot {
                     self.assign_slot_silent(slot_idx, wid);
+                    if !self.blueprint_open.get_untracked() {
+                        let lang = self.lang.get_untracked();
+                        if let Some(lbl) = self
+                            .blueprint
+                            .get_untracked()
+                            .slots
+                            .get(slot_idx)
+                            .map(|s| crate::i18n::translate_slot_label(lang, &s.label))
+                        {
+                            self.show_toast(format!("Auto → «{lbl}»"));
+                        }
+                    }
                 }
             }
         }
@@ -535,9 +558,9 @@ impl AppState {
             return;
         }
 
-        let bp_open = self.blueprint_open.get_untracked();
+        let should_assign = explicit_slot.is_some() || self.auto_assign.get_untracked();
         let mut filter = self.filter.get_untracked();
-        if bp_open && filter.avoid_duplicates {
+        if should_assign && filter.avoid_duplicates {
             filter.exclude_ids = self.blueprint.get_untracked().assigned_ids();
         }
         let candidates = filter_creatures(&creatures, &filter);
@@ -560,7 +583,7 @@ impl AppState {
         };
         let winner = creatures[winner_idx].clone();
         let winner_shiny = roll_is_shiny(&winner, &mut roller);
-        let resolved_slot = if bp_open {
+        let resolved_slot = if should_assign {
             explicit_slot.or_else(|| self.blueprint.get_untracked().first_empty_unlocked_index())
         } else {
             None
@@ -585,6 +608,18 @@ impl AppState {
             audio::play_reveal_chime(self.audio_enabled.get_untracked(), winner.franchise);
             if let Some(slot_idx) = resolved_slot {
                 self.assign_slot_silent(slot_idx, winner.id);
+                if !self.blueprint_open.get_untracked() {
+                    let lang = self.lang.get_untracked();
+                    if let Some(lbl) = self
+                        .blueprint
+                        .get_untracked()
+                        .slots
+                        .get(slot_idx)
+                        .map(|s| crate::i18n::translate_slot_label(lang, &s.label))
+                    {
+                        self.show_toast(format!("Auto → «{lbl}»"));
+                    }
+                }
             }
             return;
         }
@@ -626,6 +661,18 @@ impl AppState {
             audio::play_reveal_chime(self.audio_enabled.get_untracked(), w_franchise);
             if let Some(slot_idx) = resolved_slot {
                 self.assign_slot_silent(slot_idx, wid);
+                if !self.blueprint_open.get_untracked() {
+                    let lang = self.lang.get_untracked();
+                    if let Some(lbl) = self
+                        .blueprint
+                        .get_untracked()
+                        .slots
+                        .get(slot_idx)
+                        .map(|s| crate::i18n::translate_slot_label(lang, &s.label))
+                    {
+                        self.show_toast(format!("Auto → «{lbl}»"));
+                    }
+                }
             }
         });
     }

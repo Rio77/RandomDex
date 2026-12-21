@@ -181,6 +181,11 @@ pub async fn fetch_all(client: &Client, concurrency: usize) -> Result<Vec<Creatu
                         id: format!("digi:{eid}"),
                         name: ename,
                         image: e.image,
+                        stage: None,
+                        condition_es: None,
+                        condition_en: None,
+                        condition_icon: None,
+                        condition_kind: None,
                     })
                 })
                 .collect()

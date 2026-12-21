@@ -288,3 +288,86 @@ pub fn IconMenu() -> impl IntoView {
         </svg>
     }
 }
+
+#[component]
+pub fn EvoConditionIcon(kind: String) -> impl IntoView {
+    match kind.as_str() {
+        "level" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="8.5 13 12 9 15.5 13" />
+                <line x1="12" y1="9" x2="12" y2="16.5" />
+            </svg>
+        }.into_any(),
+        "trade" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="17 2 21 6 17 10" />
+                <path d="M3 6h18" />
+                <polyline points="7 22 3 18 7 14" />
+                <path d="M21 18H3" />
+            </svg>
+        }.into_any(),
+        "happiness" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 20.5s-7.5-4.7-9.6-9.1C.8 8 2.9 4.5 6.5 4.5c2 0 3.6 1 4.6 2.5h1.8c1-1.5 2.6-2.5 4.6-2.5 3.6 0 5.7 3.5 4.1 6.9-2.1 4.4-9.6 9.1-9.6 9.1z" />
+            </svg>
+        }.into_any(),
+        "day" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <line x1="12" y1="2.5" x2="12" y2="5" />
+                <line x1="12" y1="19" x2="12" y2="21.5" />
+                <line x1="2.5" y1="12" x2="5" y2="12" />
+                <line x1="19" y1="12" x2="21.5" y2="12" />
+                <line x1="5.3" y1="5.3" x2="7.1" y2="7.1" />
+                <line x1="16.9" y1="16.9" x2="18.7" y2="18.7" />
+                <line x1="5.3" y1="18.7" x2="7.1" y2="16.9" />
+                <line x1="16.9" y1="7.1" x2="18.7" y2="5.3" />
+            </svg>
+        }.into_any(),
+        "night" | "dusk" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />
+            </svg>
+        }.into_any(),
+        "move" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" />
+            </svg>
+        }.into_any(),
+        "rain" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2.5C8 8 5.5 11.4 5.5 14.8a6.5 6.5 0 0 0 13 0c0-3.4-2.5-6.8-6.5-12.3z" />
+            </svg>
+        }.into_any(),
+        "mega" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 3c0 6 12 6 12 12 0 3-2 6-6 6s-6-3-6-6c0-6 12-6 12-12" />
+                <line x1="7" y1="7" x2="17" y2="7" />
+                <line x1="7" y1="17" x2="17" y2="17" />
+            </svg>
+        }.into_any(),
+        "gmax" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 18h18l-2-9-4.5 3.5L12 6l-2.5 6.5L5 9l-2 9z" />
+            </svg>
+        }.into_any(),
+        "region" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18" />
+                <path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z" />
+            </svg>
+        }.into_any(),
+        "base" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="12" cy="12" r="5" />
+            </svg>
+        }.into_any(),
+        _ => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z" />
+            </svg>
+        }.into_any(),
+    }
+}

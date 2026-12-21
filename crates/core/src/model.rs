@@ -87,6 +87,16 @@ pub struct EvoRef {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition_es: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition_en: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition_icon: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition_kind: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

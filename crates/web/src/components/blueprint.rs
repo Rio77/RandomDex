@@ -200,6 +200,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                                     state.target_slot.set(None);
                                                 } else {
                                                     state.target_slot.set(Some(idx));
+                                                    state.auto_assign.set(true);
                                                 }
                                             }
                                         >
