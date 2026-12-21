@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   sync:
@@ -25,6 +26,7 @@ jobs:
         run: cargo run --release -p randomdex-sync -- --out public/data
 
       - name: Commit updated JSON catalogs if changed
+        id: commit
         run: |
           if [ -n "$(git status --porcelain public/data)" ]; then
             git config user.name "github-actions[bot]"
@@ -32,6 +34,16 @@ jobs:
             git add public/data
             git commit -m "chore(data): sync all 5 franchise catalogs"
             git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "No catalog changes detected."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Trigger Pages deploy and Android APK rebuild
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run deploy.yml --ref main
+          gh workflow run android-apk.yml --ref main

@@ -97,6 +97,6 @@ jobs:
           name: "RandomDex V2 for Android"
           body: |
             Descarga directa del APK oficial de **RandomDex V2** para Android (7.0+).
-            Incluye los 5 catálogos completos (12,658 criaturas), ruleta animada, efectos de cartas Yu-Gi-Oh!, idioma ES/EN y exportación PNG directa a Descargas.
+            Incluye los 5 catálogos completos actualizados automáticamente desde sus fuentes oficiales, ruleta animada, evoluciones especiales, idioma ES/EN y exportación PNG directa a Descargas.
           files: RandomDex-V2.apk
           make_latest: "true"
