@@ -194,7 +194,7 @@ pub fn export_reference_sheet_png(state: AppState) {
                 ctx.set_fill_style_str(c.franchise.accent_color());
                 ctx.fill_rect(x, y, card_w, 4.0);
 
-                let img_url = c.resolve_image_url(&ygo_base, false, ygo_direct);
+                let img_url = c.resolve_image_url(&ygo_base, slot.shiny, ygo_direct);
                 let loaded = if let Some(ref u) = img_url {
                     load_cors_image(u).await
                 } else {
@@ -240,7 +240,12 @@ pub fn export_reference_sheet_png(state: AppState) {
                 // Creature Name & Franchise
                 ctx.set_fill_style_str("#f8fafc");
                 ctx.set_font("700 19px 'Inter', system-ui, sans-serif");
-                let name_trunc = truncate(&c.name, 26);
+                let display_name = if slot.shiny {
+                    format!("✨ {}", c.name)
+                } else {
+                    c.name.clone()
+                };
+                let name_trunc = truncate(&display_name, 26);
                 let _ = ctx.fill_text(&name_trunc, x + 16.0, y + 272.0);
 
                 ctx.set_fill_style_str("#94a3b8");

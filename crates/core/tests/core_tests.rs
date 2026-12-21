@@ -278,10 +278,23 @@ fn blueprint_url_roundtrip_and_lock_behavior() {
     bp.slots[0].locked = true;
     bp.slots[0].note = "Cabeza clásica".into();
     bp.slots[1].creature_id = Some("pkmn:25".into());
+    bp.slots[1].shiny = true;
+
+    bp.swap_slots(1, 2);
+    assert_eq!(bp.slots[1].creature_id, None);
+    assert!(!bp.slots[1].shiny);
+    assert_eq!(bp.slots[2].creature_id.as_deref(), Some("pkmn:25"));
+    assert!(bp.slots[2].shiny);
+
+    let encoded_with_shiny = bp.encode_url_safe().unwrap();
+    let decoded_with_shiny = Blueprint::decode_url_safe(&encoded_with_shiny).unwrap();
+    assert_eq!(bp, decoded_with_shiny);
+    assert!(decoded_with_shiny.slots[2].shiny);
 
     bp.clear_unlocked();
     assert_eq!(bp.slots[0].creature_id.as_deref(), Some("meda:KBT00-M"));
-    assert_eq!(bp.slots[1].creature_id, None);
+    assert_eq!(bp.slots[2].creature_id, None);
+    assert!(!bp.slots[2].shiny);
 
     let encoded = bp.encode_url_safe().unwrap();
     let decoded = Blueprint::decode_url_safe(&encoded).unwrap();

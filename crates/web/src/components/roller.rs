@@ -171,11 +171,6 @@ pub fn RollerStage() -> impl IntoView {
                                     t(lang, "SORTEAR", "ROLL")
                                 }
                             }}
-                            <Show when=move || !state.is_android_app && !is_rolling()>
-                                <span class="desktop-only-inline">
-                                    {move || t(state.lang.get(), " (Espacio)", " (Space)")}
-                                </span>
-                            </Show>
                         </span>
                     </button>
                 </div>

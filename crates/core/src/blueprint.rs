@@ -55,6 +55,8 @@ pub struct PartSlot {
     pub label: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub creature_id: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shiny: bool,
     #[serde(default)]
     pub locked: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -79,6 +81,7 @@ impl Blueprint {
                 id: format!("slot-{i}"),
                 label: (*label).to_string(),
                 creature_id: None,
+                shiny: false,
                 locked: false,
                 note: String::new(),
             })
@@ -122,6 +125,7 @@ impl Blueprint {
         for slot in &mut self.slots {
             if !slot.locked {
                 slot.creature_id = None;
+                slot.shiny = false;
                 slot.note.clear();
             }
         }
@@ -130,10 +134,13 @@ impl Blueprint {
     pub fn swap_slots(&mut self, a: usize, b: usize) {
         if a < self.slots.len() && b < self.slots.len() && a != b {
             let ca = self.slots[a].creature_id.clone();
+            let sa = self.slots[a].shiny;
             let na = self.slots[a].note.clone();
             self.slots[a].creature_id = self.slots[b].creature_id.clone();
+            self.slots[a].shiny = self.slots[b].shiny;
             self.slots[a].note = self.slots[b].note.clone();
             self.slots[b].creature_id = ca;
+            self.slots[b].shiny = sa;
             self.slots[b].note = na;
         }
     }
@@ -145,6 +152,7 @@ impl Blueprint {
             id: format!("custom-{next}-{}", self.seed % 997),
             label: label.trim().to_string(),
             creature_id: None,
+            shiny: false,
             locked: false,
             note: String::new(),
         });

@@ -108,7 +108,10 @@ pub fn BlueprintPanel() -> impl IntoView {
                     <button
                         type="button"
                         class="mini-btn"
-                        on:click=move |_| state.pending_assign_id.set(None)
+                        on:click=move |_| {
+                            state.pending_assign_id.set(None);
+                            state.pending_assign_shiny.set(false);
+                        }
                     >
                         {move || t(state.lang.get(), "Cancelar", "Cancel")}
                     </button>
@@ -134,13 +137,15 @@ pub fn BlueprintPanel() -> impl IntoView {
                                 .creature_id
                                 .as_deref()
                                 .and_then(|id| state.get_creature_by_id(id));
+                            let is_shiny = slot.shiny;
                             let thumb_url = creature
                                 .as_ref()
-                                .and_then(|c| c.resolve_image_url(&ygo_base, false, ygo_direct));
+                                .and_then(|c| c.resolve_image_url(&ygo_base, is_shiny, ygo_direct));
                             let is_targeted = target == Some(idx);
                             let locked = slot.locked;
                             let note_val = slot.note.clone();
                             let inspect_id = slot.creature_id.clone();
+                            let has_creature = inspect_id.is_some();
                             let disp_label = translate_slot_label(lang, &slot.label);
 
                             view! {
@@ -148,12 +153,23 @@ pub fn BlueprintPanel() -> impl IntoView {
                                     class="slot-card"
                                     class:targeted=is_targeted
                                     class:locked=locked
+                                    class:inspectable=has_creature && !pending_assign
                                     class:awaiting-assign=pending_assign && !locked
                                     class:drag-over=move || drag_over_idx.get() == Some(idx)
                                     draggable="true"
                                     on:click=move |_| {
-                                        if state.pending_assign_id.get_untracked().is_some() && !locked {
+                                        if state.pending_assign_id.get_untracked().is_some() {
                                             state.complete_pending_assign(idx);
+                                        } else if let Some(ref cid) = inspect_id {
+                                            state.inspect_creature_variant(cid.clone(), is_shiny);
+                                            let is_mobile = web_sys::window()
+                                                .and_then(|w| w.inner_width().ok())
+                                                .and_then(|v| v.as_f64())
+                                                .map(|w| w <= 768.0)
+                                                .unwrap_or(false);
+                                            if is_mobile {
+                                                state.blueprint_open.set(false);
+                                            }
                                         }
                                     }
                                     on:dragstart=move |ev: web_sys::DragEvent| {
@@ -175,8 +191,12 @@ pub fn BlueprintPanel() -> impl IntoView {
                                         drag_over_idx.set(None);
                                         if let Some(dt) = ev.data_transfer() {
                                             if let Ok(payload) = dt.get_data("text/plain") {
-                                                if let Some(cid) = payload.strip_prefix("creature:") {
-                                                    state.assign_creature_to_slot(idx, cid.to_string());
+                                                if let Some(raw_cid) = payload.strip_prefix("creature:") {
+                                                    let (cid, dropped_shiny) = match raw_cid.strip_suffix("|shiny") {
+                                                        Some(clean) => (clean, true),
+                                                        None => (raw_cid, false),
+                                                    };
+                                                    state.assign_creature_to_slot(idx, cid.to_string(), dropped_shiny);
                                                 } else if let Some(src_s) = payload.strip_prefix("slot:") {
                                                     if let Ok(src_idx) = src_s.parse::<usize>() {
                                                         state.blueprint.update(|b| b.swap_slots(src_idx, idx));
@@ -191,8 +211,8 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             class="slot-label-btn"
                                             title=t(lang, "Apuntar próximo sorteo a este slot", "Target next roll to this slot")
                                             on:click=move |ev| {
-                                                if state.pending_assign_id.get_untracked().is_some() && !locked {
-                                                    ev.stop_propagation();
+                                                ev.stop_propagation();
+                                                if state.pending_assign_id.get_untracked().is_some() {
                                                     state.complete_pending_assign(idx);
                                                     return;
                                                 }
@@ -237,15 +257,6 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             >
                                                 {if locked { "🔒" } else { "🔓" }}
                                             </button>
-                                            {inspect_id.map(|cid| view! {
-                                                <button
-                                                    class="slot-icon-btn"
-                                                    title=t(lang, "Inspeccionar", "Inspect")
-                                                    on:click=move |_| state.inspect_creature(cid.clone())
-                                                >
-                                                    "👁"
-                                                </button>
-                                            })}
                                             <button
                                                 class="slot-icon-btn"
                                                 title=t(lang, "Limpiar slot", "Clear slot")
@@ -253,6 +264,7 @@ pub fn BlueprintPanel() -> impl IntoView {
                                                     state.blueprint.update(|b| {
                                                         if let Some(s) = b.slots.get_mut(idx) {
                                                             s.creature_id = None;
+                                                            s.shiny = false;
                                                             s.note.clear();
                                                         }
                                                     });
@@ -291,8 +303,10 @@ pub fn BlueprintPanel() -> impl IntoView {
                                                             class="zoomable"
                                                             title=t(lang, "Clic para ampliar", "Click to zoom")
                                                             on:click=move |ev| {
-                                                                ev.stop_propagation();
-                                                                state.open_single_lightbox(zoom_src.clone(), zoom_lbl.clone());
+                                                                if state.pending_assign_id.get_untracked().is_none() {
+                                                                    ev.stop_propagation();
+                                                                    state.open_single_lightbox(zoom_src.clone(), zoom_lbl.clone());
+                                                                }
                                                             }
                                                         />
                                                     }.into_any()
@@ -309,7 +323,9 @@ pub fn BlueprintPanel() -> impl IntoView {
                                             {match creature {
                                                 Some(c) => view! {
                                                     <>
-                                                        <div class="slot-creature-name">{c.name}</div>
+                                                        <div class="slot-creature-name">
+                                                            {if is_shiny { format!("✨ {}", c.name) } else { c.name }}
+                                                        </div>
                                                         <div class="slot-creature-meta" style=format!("color:{}", c.franchise.accent_color())>
                                                             {format!(
                                                                 "{} {}",

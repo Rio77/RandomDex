@@ -64,6 +64,7 @@ pub struct AppState {
     pub use_secondary_img: RwSignal<bool>,
     pub reveal_nonce: RwSignal<u64>,
     pub pending_assign_id: RwSignal<Option<String>>,
+    pub pending_assign_shiny: RwSignal<bool>,
 
     pub reel_phase: RwSignal<ReelPhase>,
     pub reel_items: RwSignal<Vec<usize>>,
@@ -148,6 +149,7 @@ impl AppState {
             use_secondary_img: RwSignal::new(false),
             reveal_nonce: RwSignal::new(0),
             pending_assign_id: RwSignal::new(None),
+            pending_assign_shiny: RwSignal::new(false),
             reel_phase: RwSignal::new(ReelPhase::Idle),
             reel_items: RwSignal::new(Vec::new()),
             reel_winner_pos: RwSignal::new(20),
@@ -354,8 +356,12 @@ impl AppState {
     }
 
     pub fn inspect_creature(&self, id: String) {
+        self.inspect_creature_variant(id, false);
+    }
+
+    pub fn inspect_creature_variant(&self, id: String, is_shiny: bool) {
         self.current_id.set(Some(id));
-        self.use_secondary_img.set(false);
+        self.use_secondary_img.set(is_shiny);
         self.reveal_nonce.update(|n| *n += 1);
         self.reel_phase.set(ReelPhase::Revealing);
     }
@@ -375,6 +381,7 @@ impl AppState {
                     if let Some(slot) = bp.slots.get_mut(slot_idx) {
                         if !slot.locked {
                             slot.creature_id = Some(creature_id);
+                            slot.shiny = false;
                             updated = true;
                         }
                     }
@@ -391,10 +398,11 @@ impl AppState {
         self.show_toast(format!("{} «{creature_name}»", t(lang, "Mostrando", "Showing")));
     }
 
-    pub fn assign_creature_to_slot(&self, slot_idx: usize, creature_id: String) {
+    pub fn assign_creature_to_slot(&self, slot_idx: usize, creature_id: String, is_shiny: bool) {
         self.blueprint.update(|bp| {
             if let Some(slot) = bp.slots.get_mut(slot_idx) {
                 slot.creature_id = Some(creature_id);
+                slot.shiny = is_shiny;
             }
         });
         let lang = self.lang.get_untracked();
@@ -409,8 +417,9 @@ impl AppState {
         }
     }
 
-    pub fn start_assign_creature(&self, creature_id: String, creature_name: String) {
+    pub fn start_assign_creature(&self, creature_id: String, creature_name: String, is_shiny: bool) {
         self.pending_assign_id.set(Some(creature_id));
+        self.pending_assign_shiny.set(is_shiny);
         self.blueprint_open.set(true);
         let lang = self.lang.get_untracked();
         self.show_toast(format!(
@@ -423,6 +432,7 @@ impl AppState {
         let Some(cid) = self.pending_assign_id.get_untracked() else {
             return;
         };
+        let is_shiny = self.pending_assign_shiny.get_untracked();
         let is_locked = self
             .blueprint
             .get_untracked()
@@ -443,7 +453,8 @@ impl AppState {
             return;
         }
         self.pending_assign_id.set(None);
-        self.assign_creature_to_slot(slot_idx, cid);
+        self.pending_assign_shiny.set(false);
+        self.assign_creature_to_slot(slot_idx, cid, is_shiny);
     }
 
     pub fn send_medabot_parts_to_mecha(&self, creature: &Creature) {
@@ -534,7 +545,7 @@ impl AppState {
                 self.reveal_nonce.update(|n| *n += 1);
                 self.reel_phase.set(ReelPhase::Revealing);
                 if let Some(slot_idx) = assign_slot {
-                    self.assign_slot_silent(slot_idx, wid);
+                    self.assign_slot_silent(slot_idx, wid, winner_shiny);
                     if !self.blueprint_open.get_untracked() {
                         let lang = self.lang.get_untracked();
                         if let Some(lbl) = self
@@ -607,7 +618,7 @@ impl AppState {
             self.reel_phase.set(ReelPhase::Revealing);
             audio::play_reveal_chime(self.audio_enabled.get_untracked(), winner.franchise);
             if let Some(slot_idx) = resolved_slot {
-                self.assign_slot_silent(slot_idx, winner.id);
+                self.assign_slot_silent(slot_idx, winner.id, winner_shiny);
                 if !self.blueprint_open.get_untracked() {
                     let lang = self.lang.get_untracked();
                     if let Some(lbl) = self
@@ -660,7 +671,7 @@ impl AppState {
             self.reel_phase.set(ReelPhase::Revealing);
             audio::play_reveal_chime(self.audio_enabled.get_untracked(), w_franchise);
             if let Some(slot_idx) = resolved_slot {
-                self.assign_slot_silent(slot_idx, wid);
+                self.assign_slot_silent(slot_idx, wid, winner_shiny);
                 if !self.blueprint_open.get_untracked() {
                     let lang = self.lang.get_untracked();
                     if let Some(lbl) = self
@@ -733,7 +744,7 @@ impl AppState {
                 if let Some(w_idx) = roller.pick_weighted_index(&creatures, &candidates, &filter) {
                     let c = &creatures[w_idx];
                     let is_shiny = roll_is_shiny(c, &mut roller);
-                    self.assign_slot_silent(slot_idx, c.id.clone());
+                    self.assign_slot_silent(slot_idx, c.id.clone(), is_shiny);
                     self.current_id.set(Some(c.id.clone()));
                     self.use_secondary_img.set(is_shiny);
                     self.reveal_nonce.update(|n| *n += 1);
@@ -751,11 +762,12 @@ impl AppState {
         });
     }
 
-    fn assign_slot_silent(&self, slot_idx: usize, creature_id: String) {
+    fn assign_slot_silent(&self, slot_idx: usize, creature_id: String, is_shiny: bool) {
         self.blueprint.update(|bp| {
             if let Some(slot) = bp.slots.get_mut(slot_idx) {
                 if !slot.locked {
                     slot.creature_id = Some(creature_id);
+                    slot.shiny = is_shiny;
                 }
             }
         });

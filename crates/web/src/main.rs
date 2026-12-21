@@ -72,6 +72,7 @@ fn App() -> impl IntoView {
                     state.android_modal_open.set(false);
                 } else if state.pending_assign_id.get_untracked().is_some() {
                     state.pending_assign_id.set(None);
+                    state.pending_assign_shiny.set(false);
                 } else if state.blueprint_open.get_untracked() {
                     state.blueprint_open.set(false);
                 }

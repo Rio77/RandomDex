@@ -131,7 +131,11 @@ pub fn CreatureInspector() -> impl IntoView {
                                     )
                                     on:click=move |_| {
                                         c_for_assign_hdr.with_value(|(cid, cname)| {
-                                            state.start_assign_creature(cid.clone(), cname.clone());
+                                            state.start_assign_creature(
+                                                cid.clone(),
+                                                cname.clone(),
+                                                state.use_secondary_img.get_untracked(),
+                                            );
                                         });
                                     }
                                 >
@@ -162,7 +166,12 @@ pub fn CreatureInspector() -> impl IntoView {
                                 )
                                 on:dragstart=move |ev: web_sys::DragEvent| {
                                     if let Some(dt) = ev.data_transfer() {
-                                        let _ = dt.set_data("text/plain", &format!("creature:{c_for_drag}"));
+                                        let payload = if state.use_secondary_img.get_untracked() {
+                                            format!("creature:{c_for_drag}|shiny")
+                                        } else {
+                                            format!("creature:{c_for_drag}")
+                                        };
+                                        let _ = dt.set_data("text/plain", &payload);
                                     }
                                 }
                             >
@@ -274,7 +283,11 @@ pub fn CreatureInspector() -> impl IntoView {
                                                             <button
                                                                 class="mini-btn"
                                                                 on:click=move |_| {
-                                                                    state.assign_creature_to_slot(idx, cid_inner.clone());
+                                                                    state.assign_creature_to_slot(
+                                                                        idx,
+                                                                        cid_inner.clone(),
+                                                                        state.use_secondary_img.get_untracked(),
+                                                                    );
                                                                 }
                                                             >
                                                                 {translate_slot_label(lang, &s.label)}

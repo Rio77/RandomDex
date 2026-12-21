@@ -1426,6 +1426,15 @@ button, input, select, textarea {
   background: rgba(56, 189, 248, 0.18);
 }
 
+.slot-card.inspectable {
+  cursor: pointer;
+}
+
+.slot-card.inspectable:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-subtle));
+  background: var(--bg-panel-elev);
+}
+
 .blueprint-panel {
   display: flex;
   flex-direction: column;
