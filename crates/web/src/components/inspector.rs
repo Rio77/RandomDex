@@ -70,7 +70,6 @@ pub fn CreatureInspector() -> impl IntoView {
                 let c_for_drag = creature.id.clone();
                 let c_for_assign = StoredValue::new(creature.id.clone());
                 let c_for_assign_hdr = StoredValue::new((creature.id.clone(), creature.name.clone()));
-                let c_for_meda = StoredValue::new(creature.clone());
                 let has_secondary = creature.secondary_image.is_some();
                 let is_shiny_active = creature.franchise == Franchise::Pokemon && use_sec;
                 let active_name = creature.name.clone();
@@ -142,16 +141,6 @@ pub fn CreatureInspector() -> impl IntoView {
                                     <IconAssemblies />
                                     <span>{t(lang, "Asignar", "Assign")}</span>
                                 </button>
-                                <Show when=move || creature.franchise == Franchise::Medabots>
-                                    <button
-                                        class="btn-secondary"
-                                        on:click=move |_| {
-                                            c_for_meda.with_value(|c| state.send_medabot_parts_to_mecha(c));
-                                        }
-                                    >
-                                        {t(lang, "🤖 Enviar 4 piezas a Mecha", "🤖 Send 4 parts to Mecha")}
-                                    </button>
-                                </Show>
                             </div>
                         </div>
 

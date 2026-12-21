@@ -6,7 +6,7 @@ use gloo_timers::future::TimeoutFuture;
 use leptos::prelude::*;
 use randomdex_core::{
     filter_creatures, generate_random_seed, Blueprint, BlueprintTemplate, CatalogManifest,
-    Creature, Franchise, FranchiseDetails, GalleryImage, RollFilter, SavedBlueprint, SeededRoller,
+    Creature, Franchise, GalleryImage, RollFilter, SavedBlueprint, SeededRoller,
 };
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -455,55 +455,6 @@ impl AppState {
         self.pending_assign_id.set(None);
         self.pending_assign_shiny.set(false);
         self.assign_creature_to_slot(slot_idx, cid, is_shiny);
-    }
-
-    pub fn send_medabot_parts_to_mecha(&self, creature: &Creature) {
-        let FranchiseDetails::Medabots {
-            head,
-            right_arm,
-            left_arm,
-            legs,
-            leg_type,
-            ..
-        } = &creature.details
-        else {
-            return;
-        };
-
-        let prev = self.blueprint.get_untracked();
-        self.blueprint_tabs.update(|tabs| {
-            tabs.insert(prev.template, prev);
-        });
-
-        let mut bp = Blueprint::from_template(BlueprintTemplate::MedabotMecha, generate_random_seed());
-        bp.name = format!("{} (Mecha Base)", creature.name);
-        let notes = [
-            head.clone().unwrap_or_default(),
-            right_arm.clone().unwrap_or_default(),
-            left_arm.clone().unwrap_or_default(),
-            match (legs.as_deref(), leg_type.as_deref()) {
-                (Some(l), Some(lt)) => format!("{l} · {lt}"),
-                (Some(l), None) => l.to_string(),
-                _ => String::new(),
-            },
-            creature.alt_name.clone().unwrap_or_default(),
-        ];
-        for (i, slot) in bp.slots.iter_mut().enumerate() {
-            slot.creature_id = Some(creature.id.clone());
-            slot.note = notes.get(i).cloned().unwrap_or_default();
-        }
-        self.blueprint.set(bp);
-        self.blueprint_open.set(true);
-        self.target_slot.set(None);
-        let lang = self.lang.get_untracked();
-        self.show_toast(
-            t(
-                lang,
-                "4 piezas enviadas al Ensamble Medabot",
-                "4 parts sent to Medabot Assembly",
-            )
-            .to_string(),
-        );
     }
 
     pub fn show_toast(&self, msg: String) {
