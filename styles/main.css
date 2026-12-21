@@ -1174,9 +1174,9 @@ button, input, select, textarea {
 }
 
 .evo-chip .evo-req-item-icon {
-  width: 18px;
-  height: 18px;
-  image-rendering: pixelated;
+  width: 22px;
+  height: 22px;
+  image-rendering: auto;
   object-fit: contain;
   border-radius: 0;
   flex-shrink: 0;

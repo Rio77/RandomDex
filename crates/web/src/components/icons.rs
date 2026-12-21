@@ -364,6 +364,47 @@ pub fn EvoConditionIcon(kind: String) -> impl IntoView {
                 <circle cx="12" cy="12" r="5" />
             </svg>
         }.into_any(),
+        "digimental" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.5C8 2.5 5 8 5 13.5a7 7 0 0 0 14 0C19 8 16 2.5 12 2.5z" />
+                <path d="M7.5 12l4.5 2.5L16.5 12" />
+            </svg>
+        }.into_any(),
+        "jogress" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                <circle cx="9" cy="12" r="5.5" />
+                <circle cx="15" cy="12" r="5.5" />
+            </svg>
+        }.into_any(),
+        "x_antibody" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">
+                <line x1="5" y1="5" x2="19" y2="19" />
+                <line x1="19" y1="5" x2="5" y2="19" />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+            </svg>
+        }.into_any(),
+        "spirit" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2c2 4 6 6.2 6 11a6 6 0 1 1-12 0c0-2.7 1.6-4.9 3-6.4-.1 1.6.6 2.9 1.6 3.5C10.5 7.4 11.4 4.8 12 2z" />
+            </svg>
+        }.into_any(),
+        "warp" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="5 6 11 12 5 18" />
+                <polyline points="13 6 19 12 13 18" />
+            </svg>
+        }.into_any(),
+        "digixros" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z" />
+            </svg>
+        }.into_any(),
+        "mode" => view! {
+            <svg class="evo-req-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 15 12 9 18 15" />
+                <polyline points="6 9 12 3 18 9" />
+            </svg>
+        }.into_any(),
         _ => view! {
             <svg class="evo-req-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z" />

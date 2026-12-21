@@ -147,9 +147,20 @@ pub fn SearchModal() -> impl IntoView {
                                                         None => view! { <div class="slot-thumb">{c.franchise.short_badge()}</div> }.into_any(),
                                                     }}
                                                     <div>
-                                                        <div style="font-weight:600;font-size:0.9rem;">{c.name}</div>
+                                                        <div style="font-weight:600;font-size:0.9rem;">{c.name.clone()}</div>
                                                         <div style="font-size:0.74rem;color:var(--text-muted);">
-                                                            {c.tags.join(" · ")}
+                                                            {
+                                                                let mut sub_parts = Vec::new();
+                                                                if let Some(ref alt) = c.alt_name {
+                                                                    if !alt.trim().is_empty() && alt.to_lowercase() != c.name.to_lowercase() {
+                                                                        sub_parts.push(alt.clone());
+                                                                    }
+                                                                }
+                                                                if !c.tags.is_empty() {
+                                                                    sub_parts.push(c.tags.join(" · "));
+                                                                }
+                                                                sub_parts.join(" · ")
+                                                            }
                                                         </div>
                                                     </div>
                                                 </div>

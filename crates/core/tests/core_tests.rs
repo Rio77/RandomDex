@@ -248,6 +248,78 @@ fn search_handles_accents_and_fuzzy_matches() {
     let mh_hits = search_creatures(&data, "rthls", Some(&only_mh), 10);
     assert_eq!(mh_hits.len(), 1);
     assert_eq!(data[mh_hits[0].index].name, "Rathalos");
+
+    // Dual-name localized alias & compact spacing matching (Digimon Wikimon)
+    let dual_data = vec![
+        Creature {
+            id: "digi:10".into(),
+            franchise: Franchise::Digimon,
+            name: "Lighdramon".into(),
+            alt_name: Some("Raidramon".into()),
+            dex_number: Some("#556".into()),
+            image: "".into(),
+            secondary_image: None,
+            tags: vec!["Armor".into()],
+            gallery: vec![],
+            details: FranchiseDetails::Digimon {
+                level: Some("Armor".into()),
+                attribute: Some("Free".into()),
+                digi_type: Some("Beast".into()),
+                x_antibody: false,
+                fields: vec![],
+                prior_evolutions: vec![],
+                next_evolutions: vec![],
+            },
+        },
+        Creature {
+            id: "digi:20".into(),
+            franchise: Franchise::Digimon,
+            name: "Arma Lizamon".into(),
+            alt_name: Some("Armalizamon".into()),
+            dex_number: Some("#1277".into()),
+            image: "".into(),
+            secondary_image: None,
+            tags: vec!["Champion".into()],
+            gallery: vec![],
+            details: FranchiseDetails::Digimon {
+                level: Some("Champion".into()),
+                attribute: Some("Data".into()),
+                digi_type: Some("Reptile".into()),
+                x_antibody: false,
+                fields: vec![],
+                prior_evolutions: vec![],
+                next_evolutions: vec![],
+            },
+        },
+        Creature {
+            id: "digi:30".into(),
+            franchise: Franchise::Digimon,
+            name: "Omegamon".into(),
+            alt_name: Some("Omnimon".into()),
+            dex_number: Some("#100".into()),
+            image: "".into(),
+            secondary_image: None,
+            tags: vec!["Mega".into()],
+            gallery: vec![],
+            details: FranchiseDetails::Digimon {
+                level: Some("Mega".into()),
+                attribute: Some("Vaccine".into()),
+                digi_type: Some("Holy Knight".into()),
+                x_antibody: false,
+                fields: vec![],
+                prior_evolutions: vec![],
+                next_evolutions: vec![],
+            },
+        },
+    ];
+    let rai_hits = search_creatures(&dual_data, "Raidramon", None, 5);
+    assert_eq!(dual_data[rai_hits[0].index].name, "Lighdramon");
+    let arma_hits = search_creatures(&dual_data, "Armalizamon", None, 5);
+    assert_eq!(dual_data[arma_hits[0].index].name, "Arma Lizamon");
+    let arma_sp_hits = search_creatures(&dual_data, "armaliza", None, 5);
+    assert_eq!(dual_data[arma_sp_hits[0].index].name, "Arma Lizamon");
+    let omni_hits = search_creatures(&dual_data, "Omnimon", None, 5);
+    assert_eq!(dual_data[omni_hits[0].index].name, "Omegamon");
 }
 
 #[test]

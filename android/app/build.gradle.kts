@@ -11,8 +11,8 @@ android {
         applicationId = "tech.fuku3d.randomdex"
         minSdk = 24
         targetSdk = 35
-        versionCode = 205
-        versionName = "2.2.3"
+        versionCode = 206
+        versionName = "2.3.0"
         resourceConfigurations += listOf("es", "en")
     }
 
