@@ -140,6 +140,8 @@ pub enum FranchiseDetails {
         prior_evolutions: Vec<EvoRef>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         next_evolutions: Vec<EvoRef>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        profile: Option<String>,
     },
     YuGiOh {
         card_id: u64,

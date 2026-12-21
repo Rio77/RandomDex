@@ -8,6 +8,12 @@ use randomdex_core::{Creature, EvoRef, Franchise, FranchiseDetails};
 #[component]
 pub fn CreatureInspector() -> impl IntoView {
     let state = expect_context::<AppState>();
+    let profile_expanded = RwSignal::new(false);
+
+    Effect::new(move |_| {
+        let _ = state.current_id.get();
+        profile_expanded.set(false);
+    });
 
     view! {
         <Show
@@ -248,7 +254,7 @@ pub fn CreatureInspector() -> impl IntoView {
                                         .collect_view()}
                                 </div>
 
-                                {render_franchise_details(&creature, state, lang)}
+                                {render_franchise_details(&creature, state, lang, profile_expanded)}
 
                                 <Show when=move || state.blueprint_open.get()>
                                     <div class="assign-box">
@@ -297,7 +303,12 @@ pub fn CreatureInspector() -> impl IntoView {
     }
 }
 
-fn render_franchise_details(creature: &Creature, state: AppState, lang: Language) -> AnyView {
+fn render_franchise_details(
+    creature: &Creature,
+    state: AppState,
+    lang: Language,
+    profile_expanded: RwSignal<bool>,
+) -> AnyView {
     match &creature.details {
         FranchiseDetails::Pokemon {
             national_id,
@@ -370,9 +381,11 @@ fn render_franchise_details(creature: &Creature, state: AppState, lang: Language
             fields,
             prior_evolutions,
             next_evolutions,
+            profile,
         } => {
             let priors = prior_evolutions.clone();
             let nexts = next_evolutions.clone();
+            let profile_text = profile.clone();
             view! {
                 <>
                     <div class="meta-grid">
@@ -399,6 +412,37 @@ fn render_franchise_details(creature: &Creature, state: AppState, lang: Language
                             </div>
                         </div>
                     </div>
+                    {profile_text.map(|text| {
+                        let is_long = text.chars().count() > 210;
+                        view! {
+                            <div class="digi-profile-box">
+                                <div class="meta-label">
+                                    {t(lang, "Perfil (Reference Book)", "Profile (Reference Book)")}
+                                </div>
+                                <div
+                                    class="digi-profile-content"
+                                    class:collapsed=move || is_long && !profile_expanded.get()
+                                >
+                                    <p class="digi-profile-text">{text}</p>
+                                </div>
+                                <Show when=move || is_long>
+                                    <button
+                                        type="button"
+                                        class="profile-toggle-btn"
+                                        on:click=move |_| profile_expanded.update(|v| *v = !*v)
+                                    >
+                                        {move || {
+                                            if profile_expanded.get() {
+                                                t(lang, "Ver menos ▲", "See less ▲")
+                                            } else {
+                                                t(lang, "Ver más ▼", "See more ▼")
+                                            }
+                                        }}
+                                    </button>
+                                </Show>
+                            </div>
+                        }
+                    })}
                     {if !fields.is_empty() {
                         view! {
                             <div class="tag-row">

@@ -11,7 +11,7 @@ use components::{
         IconAssemblies, IconFilter, IconFreeMode, IconSearch,
     },
     inspector::CreatureInspector,
-    modals::{AndroidModal, FilterModal, GalleryModal, LightboxModal, SavedModal, SearchModal},
+    modals::{AndroidModal, FilterModal, GalleryModal, LightboxModal, OfflineModal, SavedModal, SearchModal},
     roller::RollerStage,
 };
 use i18n::t;
@@ -65,11 +65,13 @@ fn App() -> impl IntoView {
                     || state.filter_open.get_untracked()
                     || state.saved_open.get_untracked()
                     || state.android_modal_open.get_untracked()
+                    || state.offline_modal_open.get_untracked()
                 {
                     state.search_open.set(false);
                     state.filter_open.set(false);
                     state.saved_open.set(false);
                     state.android_modal_open.set(false);
+                    state.offline_modal_open.set(false);
                 } else if state.pending_assign_id.get_untracked().is_some() {
                     state.pending_assign_id.set(None);
                     state.pending_assign_shiny.set(false);
@@ -102,6 +104,7 @@ fn App() -> impl IntoView {
                 && !state.saved_open.get_untracked()
                 && !state.gallery_open.get_untracked()
                 && !state.android_modal_open.get_untracked()
+                && !state.offline_modal_open.get_untracked()
                 && state.lightbox.get_untracked().is_none()
             {
                 ev.prevent_default();
@@ -110,6 +113,12 @@ fn App() -> impl IntoView {
         });
         let _ = win.add_event_listener_with_callback("keydown", cb.as_ref().unchecked_ref());
         cb.forget();
+
+        let pwa_cb = Closure::<dyn FnMut(web_sys::Event)>::new(move |_ev: web_sys::Event| {
+            state.pwa_installable.set(true);
+        });
+        let _ = win.add_event_listener_with_callback("rdx-pwa-installable", pwa_cb.as_ref().unchecked_ref());
+        pwa_cb.forget();
     });
 
     // Dynamic franchise accent color on :root
@@ -255,6 +264,7 @@ fn App() -> impl IntoView {
             <SavedModal />
             <GalleryModal />
             <AndroidModal />
+            <OfflineModal />
             <LightboxModal />
 
             <Show when=move || state.toast.get().is_some()>

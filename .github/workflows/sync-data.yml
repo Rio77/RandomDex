@@ -40,10 +40,9 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Trigger Pages deploy and Android APK rebuild
+      - name: Trigger Pages deploy (APK fetches updated catalogs automatically via updated_at)
         if: steps.commit.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh workflow run deploy.yml --ref main
-          gh workflow run android-apk.yml --ref main

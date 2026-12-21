@@ -22,7 +22,12 @@ const KEY_AUDIO: &str = "randomdex_v2_audio";
 const KEY_TURBO: &str = "randomdex_v2_turbo";
 const KEY_LANG: &str = "randomdex_v2_lang";
 const KEY_AUTO_ASSIGN: &str = "randomdex_v2_auto_assign";
+const KEY_OFFLINE_IMG_CACHE: &str = "randomdex_v2_offline_img_cache";
 const DEFAULT_YGO_R2_URL: &str = "https://randomdex-ygo-proxy.r2-ygo-proxy.workers.dev";
+const REMOTE_DATA_BASES: [&str; 2] = [
+    "https://fuku3d.tech",
+    "https://raw.githubusercontent.com/Rio77/RandomDex/main/public",
+];
 
 #[derive(Debug, Clone, Deserialize)]
 struct AppConfig {
@@ -87,6 +92,12 @@ pub struct AppState {
     pub saved_open: RwSignal<bool>,
     pub gallery_open: RwSignal<bool>,
     pub android_modal_open: RwSignal<bool>,
+    pub offline_modal_open: RwSignal<bool>,
+    pub offline_img_cache: RwSignal<bool>,
+    pub cache_stats_count: RwSignal<u32>,
+    pub cache_stats_bytes: RwSignal<u64>,
+    pub pwa_installable: RwSignal<bool>,
+    pub is_standalone_pwa: bool,
     pub is_android_app: bool,
     pub lightbox: RwSignal<Option<LightboxState>>,
     pub toast: RwSignal<Option<String>>,
@@ -130,6 +141,9 @@ impl AppState {
             LocalStorage::get::<bool>(KEY_AUTO_ASSIGN).unwrap_or(false)
         };
         let is_android_app = detect_android_app();
+        let offline_img_cache = LocalStorage::get::<bool>(KEY_OFFLINE_IMG_CACHE).unwrap_or(false);
+        let is_standalone_pwa = js_bool_call("rdxIsStandalone");
+        let pwa_installable = js_bool_call("rdxCanInstallPwa");
 
         let state = Self {
             lang: RwSignal::new(lang),
@@ -169,6 +183,12 @@ impl AppState {
             saved_open: RwSignal::new(false),
             gallery_open: RwSignal::new(false),
             android_modal_open: RwSignal::new(false),
+            offline_modal_open: RwSignal::new(false),
+            offline_img_cache: RwSignal::new(offline_img_cache),
+            cache_stats_count: RwSignal::new(0),
+            cache_stats_bytes: RwSignal::new(0),
+            pwa_installable: RwSignal::new(pwa_installable),
+            is_standalone_pwa,
             is_android_app,
             lightbox: RwSignal::new(None),
             toast: RwSignal::new(None),
@@ -214,8 +234,57 @@ impl AppState {
         Effect::new(move |_| {
             let _ = LocalStorage::set(KEY_AUTO_ASSIGN, state.auto_assign.get());
         });
+        Effect::new(move |_| {
+            let enabled = state.offline_img_cache.get();
+            let _ = LocalStorage::set(KEY_OFFLINE_IMG_CACHE, enabled);
+            js_set_image_cache(enabled);
+        });
 
         state
+    }
+
+    pub fn refresh_cache_stats(&self) {
+        let count_sig = self.cache_stats_count;
+        let bytes_sig = self.cache_stats_bytes;
+        spawn_local(async move {
+            let Some(win) = web_sys::window() else { return };
+            let Ok(func_val) = js_sys::Reflect::get(&win, &"rdxGetImageCacheStats".into()) else { return };
+            let Ok(func) = wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(func_val) else { return };
+            let Ok(prom_val) = func.call0(&win) else { return };
+            let Ok(prom) = wasm_bindgen::JsCast::dyn_into::<js_sys::Promise>(prom_val) else { return };
+            if let Ok(res_val) = wasm_bindgen_futures::JsFuture::from(prom).await {
+                if let Some(json_str) = res_val.as_string() {
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&json_str) {
+                        count_sig.set(v.get("count").and_then(|x| x.as_u64()).unwrap_or(0) as u32);
+                        bytes_sig.set(v.get("bytes").and_then(|x| x.as_u64()).unwrap_or(0));
+                    }
+                }
+            }
+        });
+    }
+
+    pub fn clear_image_cache(&self) {
+        let count_sig = self.cache_stats_count;
+        let bytes_sig = self.cache_stats_bytes;
+        let lang = self.lang.get_untracked();
+        let state = *self;
+        spawn_local(async move {
+            let Some(win) = web_sys::window() else { return };
+            if let Ok(func_val) = js_sys::Reflect::get(&win, &"rdxClearImageCache".into()) {
+                if let Ok(func) = wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(func_val) {
+                    if let Ok(prom_val) = func.call0(&win) {
+                        if let Ok(prom) = wasm_bindgen::JsCast::dyn_into::<js_sys::Promise>(prom_val) {
+                            let _ = wasm_bindgen_futures::JsFuture::from(prom).await;
+                        }
+                    }
+                }
+            }
+            count_sig.set(0);
+            bytes_sig.set(0);
+            state.show_toast(
+                t(lang, "Caché de imágenes vaciada", "Image cache cleared").to_string(),
+            );
+        });
     }
 
     pub fn init_on_mount(self) {
@@ -252,7 +321,7 @@ impl AppState {
                 }
             };
 
-            let manifest = match manifest_resp.json::<CatalogManifest>().await {
+            let mut manifest = match manifest_resp.json::<CatalogManifest>().await {
                 Ok(m) => m,
                 Err(e) => {
                     self.load_error
@@ -260,24 +329,79 @@ impl AppState {
                     return;
                 }
             };
-            self.manifest.set(Some(manifest));
+
+            // Inside Android APK, compare remote updated_at so weekly new creatures
+            // load automatically without having to rebuild/reinstall the APK.
+            let mut remote_source: Option<(String, CatalogManifest)> = None;
+            if self.is_android_app {
+                for base in REMOTE_DATA_BASES {
+                    let url = format!("{base}/data/manifest.json");
+                    if let Ok(resp) = Request::get(&url).send().await {
+                        if resp.ok() {
+                            if let Ok(rm) = resp.json::<CatalogManifest>().await {
+                                remote_source = Some((base.to_string(), rm));
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            self.manifest.set(Some(manifest.clone()));
 
             let mut all_creatures: Vec<Creature> = Vec::new();
             let mut failed_any = Vec::new();
+            let mut updated_remote_count = 0usize;
             let total_files = Franchise::ALL.len();
 
             for (i, franchise) in Franchise::ALL.iter().enumerate() {
                 let path = franchise.data_file();
-                match Request::get(path).send().await {
-                    Ok(resp) if resp.ok() => match resp.json::<Vec<Creature>>().await {
-                        Ok(mut list) => all_creatures.append(&mut list),
-                        Err(e) => failed_any.push(format!("{} ({e})", franchise.display_name())),
-                    },
-                    _ => failed_any.push(franchise.display_name().to_string()),
+                let mut loaded_list: Option<Vec<Creature>> = None;
+
+                if let Some((ref base, ref rm)) = remote_source {
+                    if let Some(r_info) = rm.franchises.get(franchise) {
+                        let l_info = manifest.franchises.get(franchise);
+                        let is_newer = match l_info {
+                            Some(li) => {
+                                r_info.updated_at != li.updated_at || r_info.count != li.count
+                            }
+                            None => true,
+                        };
+                        if is_newer {
+                            let remote_url = format!("{base}/{path}");
+                            if let Ok(resp) = Request::get(&remote_url).send().await {
+                                if resp.ok() {
+                                    if let Ok(list) = resp.json::<Vec<Creature>>().await {
+                                        loaded_list = Some(list);
+                                        manifest.franchises.insert(*franchise, r_info.clone());
+                                        updated_remote_count += 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
+
+                if loaded_list.is_none() {
+                    match Request::get(path).send().await {
+                        Ok(resp) if resp.ok() => match resp.json::<Vec<Creature>>().await {
+                            Ok(list) => loaded_list = Some(list),
+                            Err(e) => failed_any.push(format!("{} ({e})", franchise.display_name())),
+                        },
+                        _ => failed_any.push(franchise.display_name().to_string()),
+                    }
+                }
+
+                if let Some(mut list) = loaded_list {
+                    all_creatures.append(&mut list);
+                }
+
                 let pct = (((i + 1) * 100) / total_files) as u8;
                 self.loading_progress.set(pct);
             }
+
+            manifest.total = all_creatures.len();
+            self.manifest.set(Some(manifest));
 
             let mut map = HashMap::with_capacity(all_creatures.len());
             for (idx, c) in all_creatures.iter().enumerate() {
@@ -286,6 +410,18 @@ impl AppState {
             self.id_to_idx.set(map);
             self.creatures.set(all_creatures);
             self.loading_progress.set(100);
+
+            if updated_remote_count > 0 {
+                let l = self.lang.get_untracked();
+                self.show_toast(
+                    t(
+                        l,
+                        "Catálogos actualizados automáticamente",
+                        "Catalogs updated automatically",
+                    )
+                    .to_string(),
+                );
+            }
 
             if !failed_any.is_empty() {
                 self.load_error.set(Some(format!(
@@ -785,6 +921,22 @@ fn roll_is_shiny(creature: &Creature, roller: &mut SeededRoller) -> bool {
     creature.franchise == Franchise::Pokemon
         && creature.secondary_image.is_some()
         && roller.roll_chance(0.35)
+}
+
+fn js_bool_call(name: &str) -> bool {
+    let Some(win) = web_sys::window() else { return false };
+    let Ok(fv) = js_sys::Reflect::get(&win, &name.into()) else { return false };
+    let Ok(f) = wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(fv) else { return false };
+    f.call0(&win).ok().and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+fn js_set_image_cache(enabled: bool) {
+    let Some(win) = web_sys::window() else { return };
+    if let Ok(fv) = js_sys::Reflect::get(&win, &"rdxSetImageCache".into()) {
+        if let Ok(f) = wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(fv) {
+            let _ = f.call1(&win, &enabled.into());
+        }
+    }
 }
 
 fn detect_android_app() -> bool {

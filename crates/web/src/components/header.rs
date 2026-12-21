@@ -1,6 +1,6 @@
 use crate::components::icons::{
-    FlagAr, FlagUs, FranchiseIcon, IconAndroidHead, IconFilter, IconMenu, IconSearch, IconSoundOff,
-    IconSoundOn, IconTurbo,
+    FlagAr, FlagUs, FranchiseIcon, IconAndroidHead, IconFilter, IconMenu, IconOfflineCache,
+    IconSearch, IconSoundOff, IconSoundOn, IconTurbo,
 };
 use crate::i18n::{t, Language};
 use crate::state::AppState;
@@ -162,6 +162,17 @@ pub fn StudioHeader() -> impl IntoView {
                 >
                     <IconTurbo />
                 </button>
+                <button
+                    class="icon-btn desktop-only-inline"
+                    class:toggled=move || state.offline_img_cache.get()
+                    title=move || t(state.lang.get(), "Modo Offline / Caché de imágenes", "Offline Mode / Image cache")
+                    on:click=move |_| {
+                        state.offline_modal_open.set(true);
+                        state.refresh_cache_stats();
+                    }
+                >
+                    <IconOfflineCache />
+                </button>
 
                 // Compact mobile menu button (Audio, Turbo, Saved Projects)
                 <button
@@ -213,6 +224,20 @@ pub fn StudioHeader() -> impl IntoView {
                                     t(lang, "Modo Turbo: Apagado", "Turbo Mode: Off")
                                 }
                             }}
+                        </span>
+                    </button>
+                    <button
+                        class="mobile-menu-item"
+                        class:active=move || state.offline_img_cache.get()
+                        on:click=move |_| {
+                            mobile_menu_open.set(false);
+                            state.offline_modal_open.set(true);
+                            state.refresh_cache_stats();
+                        }
+                    >
+                        <IconOfflineCache />
+                        <span>
+                            {move || t(state.lang.get(), "Offline / Caché y Updates", "Offline / Cache & Updates")}
                         </span>
                     </button>
                     <button

@@ -24,6 +24,7 @@ struct ParsedDigimon {
     digi_type: Option<String>,
     x_antibody: bool,
     fields: Vec<FieldBadge>,
+    profile: Option<String>,
     profile_digimental: Option<String>,
     evolves_from_raw: String,
     evolves_to_raw: String,
@@ -521,10 +522,19 @@ fn parse_page_value(page: &Value) -> Option<ParsedDigimon> {
         }
     }
 
-    let profile_digimental = params.get("pe").and_then(|pe| {
+    let profile = params.get("pe").and_then(|pe| {
         let clean = strip_wiki_markup(pe);
+        let trimmed = clean.trim();
+        if trimmed.chars().count() < 12 {
+            None
+        } else {
+            Some(trimmed.to_string())
+        }
+    });
+
+    let profile_digimental = profile.as_deref().and_then(|clean| {
         re_digimental()
-            .captures(&clean)
+            .captures(clean)
             .and_then(|c| c.get(1))
             .map(|m| m.as_str().to_string())
             .filter(|name| digimental_info(name).is_some())
@@ -553,6 +563,7 @@ fn parse_page_value(page: &Value) -> Option<ParsedDigimon> {
         digi_type,
         x_antibody,
         fields,
+        profile,
         profile_digimental,
         evolves_from_raw,
         evolves_to_raw,
@@ -1082,6 +1093,7 @@ pub async fn fetch_all(client: &Client, concurrency: usize) -> Result<Vec<Creatu
                     fields: pd.fields,
                     prior_evolutions,
                     next_evolutions,
+                    profile: pd.profile,
                 },
             },
         ));

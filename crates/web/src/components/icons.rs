@@ -290,6 +290,29 @@ pub fn IconMenu() -> impl IntoView {
 }
 
 #[component]
+pub fn IconOfflineCache() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12" />
+            <polyline points="7 10 12 15 17 10" />
+            <path d="M5 19h14a2 2 0 0 0 2-2v-1" />
+            <path d="M3 16v1a2 2 0 0 0 2 2" />
+        </svg>
+    }
+}
+
+#[component]
+pub fn IconDesktop() -> impl IntoView {
+    view! {
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="14" rx="2" />
+            <line x1="8" y1="21" x2="16" y2="21" />
+            <line x1="12" y1="17" x2="12" y2="21" />
+        </svg>
+    }
+}
+
+#[component]
 pub fn EvoConditionIcon(kind: String) -> impl IntoView {
     match kind.as_str() {
         "level" => view! {

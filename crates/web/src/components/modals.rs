@@ -1,4 +1,4 @@
-use crate::components::icons::FranchiseIcon;
+use crate::components::icons::{FranchiseIcon, IconDesktop};
 use crate::i18n::t;
 use crate::state::AppState;
 use gloo_timers::future::TimeoutFuture;
@@ -692,52 +692,242 @@ pub fn GalleryModal() -> impl IntoView {
 pub fn AndroidModal() -> impl IntoView {
     let state = expect_context::<AppState>();
 
+    let trigger_pwa_install = move |_| {
+        spawn_local(async move {
+            let Some(win) = web_sys::window() else { return };
+            if let Ok(fv) = js_sys::Reflect::get(&win, &"rdxPromptInstallPwa".into()) {
+                if let Ok(f) = fv.dyn_into::<js_sys::Function>() {
+                    if let Ok(pv) = f.call0(&win) {
+                        if let Ok(p) = pv.dyn_into::<js_sys::Promise>() {
+                            if let Ok(res) = wasm_bindgen_futures::JsFuture::from(p).await {
+                                if res.as_bool() == Some(true) {
+                                    state.pwa_installable.set(false);
+                                    state.android_modal_open.set(false);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    };
+
     view! {
         <Show when=move || state.android_modal_open.get()>
             <div class="modal-backdrop" on:click=move |_| state.android_modal_open.set(false)>
                 <div class="modal-card" on:click=move |ev| ev.stop_propagation()>
                     <div class="modal-head">
-                        <h3>{move || t(state.lang.get(), "RandomDex V2 para Android", "RandomDex V2 for Android")}</h3>
+                        <h3>{move || t(state.lang.get(), "Apps de RandomDex V2", "RandomDex V2 Apps")}</h3>
                         <button class="mini-btn" on:click=move |_| state.android_modal_open.set(false)>
                             {move || t(state.lang.get(), "Cerrar", "Close")}
                         </button>
                     </div>
                     <div class="modal-body">
-                        <p style="margin:0;color:var(--text-muted);font-size:0.88rem;line-height:1.55;">
+                        <div class="meta-box" style="display:flex;flex-direction:column;gap:8px;">
+                            <div class="meta-label">
+                                {move || t(state.lang.get(), "Escritorio (PWA Offline)", "Desktop (Offline PWA)")}
+                            </div>
+                            <p style="margin:0;color:var(--text-muted);font-size:0.84rem;line-height:1.45;">
+                                {move || t(
+                                    state.lang.get(),
+                                    "Instala RandomDex como aplicación independiente de escritorio. Funciona offline y permite acumular imágenes en caché si activas la opción.",
+                                    "Install RandomDex as a standalone desktop app. Works offline and can cache viewed images when enabled.",
+                                )}
+                            </p>
+                            <Show
+                                when=move || state.pwa_installable.get()
+                                fallback=move || view! {
+                                    <p style="margin:0;font-size:0.78rem;color:var(--text-dim);">
+                                        {move || t(
+                                            state.lang.get(),
+                                            "En Chrome/Edge/Brave pulsa el ícono «Instalar» en la barra de direcciones.",
+                                            "In Chrome/Edge/Brave click the «Install» icon in the address bar.",
+                                        )}
+                                    </p>
+                                }
+                            >
+                                <button
+                                    type="button"
+                                    class="btn-primary"
+                                    style="width:fit-content;"
+                                    on:click=trigger_pwa_install
+                                >
+                                    <IconDesktop />
+                                    <span>{move || t(state.lang.get(), "Instalar en Escritorio", "Install Desktop App")}</span>
+                                </button>
+                            </Show>
+                        </div>
+
+                        <div class="meta-box" style="display:flex;flex-direction:column;gap:10px;">
+                            <div class="meta-label">{move || t(state.lang.get(), "Android (.apk nativo)", "Android (native .apk)")}</div>
+                            <div class="android-download-box">
+                                <a
+                                    class="btn-primary android-cta"
+                                    href=APK_DOWNLOAD_URL
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    {move || t(state.lang.get(), "⬇ Descargar RandomDex-V2.apk", "⬇ Download RandomDex-V2.apk")}
+                                </a>
+                                <a
+                                    class="btn-secondary"
+                                    href=RELEASES_PAGE_URL
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    {move || t(state.lang.get(), "Ver Releases en GitHub", "View GitHub Releases")}
+                                </a>
+                            </div>
+                            <ol class="android-steps">
+                                <li>{move || t(state.lang.get(), "Descarga RandomDex-V2.apk en tu dispositivo (Android 7.0+).", "Download RandomDex-V2.apk on your device (Android 7.0+).")}</li>
+                                <li>{move || t(state.lang.get(), "Ábrelo y acepta «Instalar apps desconocidas» si Android lo solicita.", "Open it and allow 'Install unknown apps' if prompted by Android.")}</li>
+                                <li>{move || t(state.lang.get(), "Los catálogos nuevos se actualizan solos por fecha y el APK avisa de nuevas versiones.", "New catalogs auto-sync by date and the APK notifies about new versions.")}</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Show>
+    }
+}
+
+#[component]
+pub fn OfflineModal() -> impl IntoView {
+    let state = expect_context::<AppState>();
+
+    let trigger_update_check = move |_| {
+        if let Some(win) = web_sys::window() {
+            if let Ok(fv) = js_sys::Reflect::get(&win, &"rdxCheckAppUpdate".into()) {
+                if let Ok(f) = fv.dyn_into::<js_sys::Function>() {
+                    let _ = f.call0(&win);
+                }
+            }
+        }
+    };
+
+    let trigger_pwa_install = move |_| {
+        spawn_local(async move {
+            let Some(win) = web_sys::window() else { return };
+            if let Ok(fv) = js_sys::Reflect::get(&win, &"rdxPromptInstallPwa".into()) {
+                if let Ok(f) = fv.dyn_into::<js_sys::Function>() {
+                    if let Ok(pv) = f.call0(&win) {
+                        if let Ok(p) = pv.dyn_into::<js_sys::Promise>() {
+                            if let Ok(res) = wasm_bindgen_futures::JsFuture::from(p).await {
+                                if res.as_bool() == Some(true) {
+                                    state.pwa_installable.set(false);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    };
+
+    view! {
+        <Show when=move || state.offline_modal_open.get()>
+            <div class="modal-backdrop" on:click=move |_| state.offline_modal_open.set(false)>
+                <div class="modal-card" on:click=move |ev| ev.stop_propagation()>
+                    <div class="modal-head">
+                        <h3>{move || t(state.lang.get(), "Modo Offline y Caché", "Offline Mode & Cache")}</h3>
+                        <button class="mini-btn" on:click=move |_| state.offline_modal_open.set(false)>
+                            {move || t(state.lang.get(), "Cerrar", "Close")}
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="checkbox-row">
+                            <input
+                                type="checkbox"
+                                prop:checked=move || state.offline_img_cache.get()
+                                on:change=move |ev| {
+                                    let checked = event_target_checked(&ev);
+                                    state.offline_img_cache.set(checked);
+                                    let lang = state.lang.get_untracked();
+                                    state.show_toast(
+                                        if checked {
+                                            t(lang, "Caché offline de imágenes activada", "Offline image cache enabled")
+                                        } else {
+                                            t(lang, "Caché offline de imágenes desactivada", "Offline image cache disabled")
+                                        }
+                                        .to_string(),
+                                    );
+                                }
+                            />
+                            <span style="font-weight:600;">
+                                {move || t(
+                                    state.lang.get(),
+                                    "Guardar imágenes localmente para uso offline",
+                                    "Save images locally for offline use",
+                                )}
+                            </span>
+                        </label>
+                        <p style="margin:0;color:var(--text-muted);font-size:0.83rem;line-height:1.5;">
                             {move || t(
                                 state.lang.get(),
-                                "Instala la versión nativa de RandomDex V2 en tu teléfono o tablet Android. Incluye los 5 catálogos completos (12,658 criaturas), ruleta animada, efectos de cartas Yu-Gi-Oh!, filtros avanzados, idioma ES/EN y exportación PNG directa a tu carpeta Descargas.",
-                                "Install the native RandomDex V2 app on your Android phone or tablet. Includes all 5 full catalogs (12,658 creatures), animated roulette, Yu-Gi-Oh! card effects, advanced filters, ES/EN toggle, and direct PNG export to Downloads.",
+                                "Desactivado por defecto para no ocupar espacio. Al activarlo, cada imagen que veas se guarda de forma optimizada (WebP en Android, Service Worker en Escritorio/PWA) para cargarse sin conexión.",
+                                "Off by default to keep storage tiny. When enabled, each image you view is saved in an optimized format (WebP on Android, Service Worker on Desktop/PWA) for offline browsing.",
                             )}
                         </p>
 
-                        <div class="android-download-box">
-                            <a
-                                class="btn-primary android-cta"
-                                href=APK_DOWNLOAD_URL
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                {move || t(state.lang.get(), "⬇ Descargar RandomDex-V2.apk", "⬇ Download RandomDex-V2.apk")}
-                            </a>
-                            <a
-                                class="btn-secondary"
-                                href=RELEASES_PAGE_URL
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                {move || t(state.lang.get(), "Ver Releases en GitHub", "View GitHub Releases")}
-                            </a>
+                        <div class="meta-box offline-cache-stats">
+                            <div>
+                                <div class="meta-label">{move || t(state.lang.get(), "Espacio usado", "Storage used")}</div>
+                                <div class="meta-value">
+                                    {move || {
+                                        let count = state.cache_stats_count.get();
+                                        let mb = state.cache_stats_bytes.get() as f64 / (1024.0 * 1024.0);
+                                        format!(
+                                            "{count} {} · {mb:.2} MB",
+                                            t(state.lang.get(), "imágenes", "images")
+                                        )
+                                    }}
+                                </div>
+                            </div>
+                            <div class="offline-cache-actions">
+                                <button
+                                    type="button"
+                                    class="mini-btn"
+                                    title=move || t(state.lang.get(), "Actualizar estadísticas", "Refresh stats")
+                                    on:click=move |_| state.refresh_cache_stats()
+                                >
+                                    "↻"
+                                </button>
+                                <button
+                                    type="button"
+                                    class="mini-btn btn-danger"
+                                    on:click=move |_| state.clear_image_cache()
+                                >
+                                    {move || t(state.lang.get(), "🗑 Vaciar caché", "🗑 Clear cache")}
+                                </button>
+                            </div>
                         </div>
 
-                        <div class="meta-box">
-                            <div class="meta-label">{move || t(state.lang.get(), "Cómo instalar", "How to install")}</div>
-                            <ol class="android-steps">
-                                <li>{move || t(state.lang.get(), "Descarga el archivo RandomDex-V2.apk en tu dispositivo Android (Android 7.0+).", "Download RandomDex-V2.apk on your Android device (Android 7.0+).")}</li>
-                                <li>{move || t(state.lang.get(), "Ábrelo y acepta «Instalar apps desconocidas» si Android lo solicita.", "Open it and allow 'Install unknown apps' if prompted by Android.")}</li>
-                                <li>{move || t(state.lang.get(), "Listo: los datos base funcionan offline y las imágenes se cargan con conexión.", "Done! Core catalogs work offline and artwork loads over internet.")}</li>
-                            </ol>
-                        </div>
+                        <Show when=move || state.is_android_app>
+                            <div class="meta-box offline-cache-stats">
+                                <div>
+                                    <div class="meta-label">{move || t(state.lang.get(), "Versión instalada", "Installed version")}</div>
+                                    <div class="meta-value">"RandomDex v2.4.0"</div>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="btn-secondary"
+                                    on:click=trigger_update_check
+                                >
+                                    {move || t(state.lang.get(), "🔄 Buscar actualizaciones", "🔄 Check for updates")}
+                                </button>
+                            </div>
+                        </Show>
+
+                        <Show when=move || !state.is_android_app && !state.is_standalone_pwa && state.pwa_installable.get()>
+                            <button
+                                type="button"
+                                class="btn-primary"
+                                on:click=trigger_pwa_install
+                            >
+                                <IconDesktop />
+                                <span>{move || t(state.lang.get(), "Instalar App de Escritorio (PWA)", "Install Desktop App (PWA)")}</span>
+                            </button>
+                        </Show>
                     </div>
                 </div>
             </div>

@@ -62,6 +62,7 @@ fn sample_creatures() -> Vec<Creature> {
                 fields: vec![],
                 prior_evolutions: vec![],
                 next_evolutions: vec![],
+                profile: None,
             },
         },
         Creature {
@@ -82,6 +83,7 @@ fn sample_creatures() -> Vec<Creature> {
                 fields: vec![],
                 prior_evolutions: vec![],
                 next_evolutions: vec![],
+                profile: None,
             },
         },
         Creature {
@@ -210,6 +212,7 @@ fn franchise_weighting_balances_universes_fairly() {
             fields: vec![],
             prior_evolutions: vec![],
             next_evolutions: vec![],
+            profile: None,
         },
     });
 
@@ -269,6 +272,7 @@ fn search_handles_accents_and_fuzzy_matches() {
                 fields: vec![],
                 prior_evolutions: vec![],
                 next_evolutions: vec![],
+                profile: None,
             },
         },
         Creature {
@@ -289,6 +293,7 @@ fn search_handles_accents_and_fuzzy_matches() {
                 fields: vec![],
                 prior_evolutions: vec![],
                 next_evolutions: vec![],
+                profile: None,
             },
         },
         Creature {
@@ -309,6 +314,7 @@ fn search_handles_accents_and_fuzzy_matches() {
                 fields: vec![],
                 prior_evolutions: vec![],
                 next_evolutions: vec![],
+                profile: None,
             },
         },
     ];

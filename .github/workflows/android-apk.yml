@@ -38,6 +38,8 @@ jobs:
           cp -r dist/* android/app/src/main/assets/www/
           rm -f android/app/src/main/assets/www/CNAME \
                 android/app/src/main/assets/www/manifest.webmanifest \
+                android/app/src/main/assets/www/sw.js \
+                android/app/src/main/assets/www/version.json \
                 android/app/src/main/assets/www/.trunk-lock \
                 android/app/src/main/assets/www/Img/icon2.png \
                 android/app/src/main/assets/www/Img/LogoD.png \

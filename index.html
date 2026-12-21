@@ -17,9 +17,110 @@
     <link data-trunk rel="copy-file" href="public/CNAME" />
     <link data-trunk rel="copy-file" href="public/config.json" />
     <link data-trunk rel="copy-file" href="public/manifest.webmanifest" />
+    <link data-trunk rel="copy-file" href="public/sw.js" />
+    <link data-trunk rel="copy-file" href="public/version.json" />
     <link data-trunk rel="rust" href="crates/web/Cargo.toml" data-wasm-opt="z" />
 </head>
 <body>
     <noscript>RandomDex V2 requiere JavaScript y WebAssembly habilitados.</noscript>
+    <script>
+      (function () {
+        var isApk = Boolean(window.AndroidBridge) ||
+          location.hostname === 'app.fuku3d.tech' ||
+          location.hostname === 'appassets.androidplatform.net';
+
+        window.__rdxInstallPrompt = null;
+
+        if (!isApk) {
+          window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__rdxInstallPrompt = e;
+            window.dispatchEvent(new CustomEvent('rdx-pwa-installable'));
+          });
+
+          if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+              navigator.serviceWorker.register('./sw.js').then(function (reg) {
+                var saved = localStorage.getItem('randomdex_v2_offline_img_cache');
+                var enabled = saved === 'true';
+                if (reg.active) {
+                  reg.active.postMessage({ type: 'SET_IMAGE_CACHE', enabled: enabled });
+                }
+              }).catch(function () {});
+            });
+          }
+        }
+
+        function sendSwMsg(msg) {
+          return new Promise(function (resolve) {
+            if (!('serviceWorker' in navigator)) return resolve(null);
+            navigator.serviceWorker.ready.then(function (reg) {
+              var target = navigator.serviceWorker.controller || reg.active;
+              if (!target) return resolve(null);
+              var ch = new MessageChannel();
+              var done = false;
+              var timer = setTimeout(function () {
+                if (!done) { done = true; resolve(null); }
+              }, 4000);
+              ch.port1.onmessage = function (ev) {
+                if (!done) { done = true; clearTimeout(timer); resolve(ev.data); }
+              };
+              target.postMessage(msg, [ch.port2]);
+            }).catch(function () { resolve(null); });
+          });
+        }
+
+        window.rdxCanInstallPwa = function () {
+          return Boolean(window.__rdxInstallPrompt);
+        };
+
+        window.rdxIsStandalone = function () {
+          return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            window.navigator.standalone === true;
+        };
+
+        window.rdxPromptInstallPwa = async function () {
+          if (!window.__rdxInstallPrompt) return false;
+          try {
+            window.__rdxInstallPrompt.prompt();
+            var choice = await window.__rdxInstallPrompt.userChoice;
+            window.__rdxInstallPrompt = null;
+            return choice && choice.outcome === 'accepted';
+          } catch (_) {
+            return false;
+          }
+        };
+
+        window.rdxSetImageCache = function (enabled) {
+          if (isApk && window.AndroidBridge && window.AndroidBridge.setOfflineImageCache) {
+            try { window.AndroidBridge.setOfflineImageCache(Boolean(enabled)); } catch (_) {}
+            return;
+          }
+          sendSwMsg({ type: 'SET_IMAGE_CACHE', enabled: Boolean(enabled) });
+        };
+
+        window.rdxGetImageCacheStats = async function () {
+          if (isApk && window.AndroidBridge && window.AndroidBridge.getImageCacheStatsJson) {
+            try { return window.AndroidBridge.getImageCacheStatsJson(); } catch (_) { return '{"count":0,"bytes":0}'; }
+          }
+          var res = await sendSwMsg({ type: 'GET_IMAGE_CACHE_STATS' });
+          return JSON.stringify(res || { count: 0, bytes: 0 });
+        };
+
+        window.rdxClearImageCache = async function () {
+          if (isApk && window.AndroidBridge && window.AndroidBridge.clearOfflineImageCache) {
+            try { window.AndroidBridge.clearOfflineImageCache(); } catch (_) {}
+            return;
+          }
+          await sendSwMsg({ type: 'CLEAR_IMAGE_CACHE' });
+        };
+
+        window.rdxCheckAppUpdate = function () {
+          if (isApk && window.AndroidBridge && window.AndroidBridge.checkForUpdatesManual) {
+            try { window.AndroidBridge.checkForUpdatesManual(); } catch (_) {}
+          }
+        };
+      })();
+    </script>
 </body>
 </html>

@@ -11,8 +11,8 @@ android {
         applicationId = "tech.fuku3d.randomdex"
         minSdk = 24
         targetSdk = 35
-        versionCode = 206
-        versionName = "2.3.0"
+        versionCode = 210
+        versionName = "2.4.0"
         resourceConfigurations += listOf("es", "en")
     }
 
@@ -59,5 +59,6 @@ android {
 
 dependencies {
     implementation("androidx.activity:activity:1.9.3")
+    implementation("androidx.core:core:1.13.1")
     implementation("androidx.webkit:webkit:1.12.1")
 }
