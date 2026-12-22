@@ -15,6 +15,7 @@ pub fn RollerStage() -> impl IntoView {
 
     let touch_start_x = RwSignal::new(Option::<f64>::None);
     let touch_start_y = RwSignal::new(Option::<f64>::None);
+    let mouse_start_x = RwSignal::new(Option::<f64>::None);
     let touch_drag_px = RwSignal::new(0.0_f64);
     let touch_dragging = RwSignal::new(false);
     let suppress_click = RwSignal::new(false);
@@ -79,6 +80,27 @@ pub fn RollerStage() -> impl IntoView {
             let next = (cur + delta).rem_euclid(len);
             *off = next - winner;
         });
+    };
+
+    let finish_mouse_drag = move || {
+        if mouse_start_x.get_untracked().is_none() {
+            return;
+        }
+        if touch_dragging.get_untracked() {
+            let rem = touch_drag_px.get_untracked();
+            if rem.abs() > 28.0 {
+                scroll_reel(if rem > 0.0 { -1 } else { 1 });
+            }
+        }
+        touch_drag_px.set(0.0);
+        touch_dragging.set(false);
+        mouse_start_x.set(None);
+        if suppress_click.get_untracked() {
+            spawn_local(async move {
+                TimeoutFuture::new(120).await;
+                suppress_click.set(false);
+            });
+        }
     };
 
     view! {
@@ -178,6 +200,50 @@ pub fn RollerStage() -> impl IntoView {
 
             <div
                 class="reel-viewport"
+                class:can-drag=can_browse
+                class:dragging=move || touch_dragging.get()
+                on:mousedown=move |ev: web_sys::MouseEvent| {
+                    if !can_browse() || ev.button() != 0 {
+                        return;
+                    }
+                    ev.prevent_default();
+                    mouse_start_x.set(Some(ev.client_x() as f64));
+                    touch_drag_px.set(0.0);
+                    touch_dragging.set(false);
+                    suppress_click.set(false);
+                }
+                on:mousemove=move |ev: web_sys::MouseEvent| {
+                    if !can_browse() {
+                        return;
+                    }
+                    let Some(sx) = mouse_start_x.get_untracked() else {
+                        return;
+                    };
+                    let cx = ev.client_x() as f64;
+                    let mut dx = cx - sx;
+                    if !touch_dragging.get_untracked() {
+                        if dx.abs() > 5.0 {
+                            touch_dragging.set(true);
+                            suppress_click.set(true);
+                        } else {
+                            return;
+                        }
+                    }
+                    let stride = CARD_STRIDE as f64;
+                    let mut new_sx = sx;
+                    while dx.abs() >= stride {
+                        let dir = if dx > 0.0 { 1.0 } else { -1.0 };
+                        scroll_reel(if dx > 0.0 { -1 } else { 1 });
+                        new_sx += dir * stride;
+                        dx = cx - new_sx;
+                    }
+                    if (new_sx - sx).abs() > 0.0 {
+                        mouse_start_x.set(Some(new_sx));
+                    }
+                    touch_drag_px.set(dx);
+                }
+                on:mouseup=move |_| finish_mouse_drag()
+                on:mouseleave=move |_| finish_mouse_drag()
                 on:touchstart=move |ev: web_sys::TouchEvent| {
                     if !can_browse() || ev.touches().length() != 1 {
                         return;
@@ -260,6 +326,8 @@ pub fn RollerStage() -> impl IntoView {
                     <button
                         class="reel-nav reel-nav-left"
                         title=move || t(state.lang.get(), "Ver opciones anteriores de la ruleta (bucle)", "Previous reel options (loop)")
+                        on:mousedown=move |ev| ev.stop_propagation()
+                        on:touchstart=move |ev| ev.stop_propagation()
                         on:click=move |_| scroll_reel(-2)
                     >
                         "‹"
@@ -267,6 +335,8 @@ pub fn RollerStage() -> impl IntoView {
                     <button
                         class="reel-nav reel-nav-right"
                         title=move || t(state.lang.get(), "Ver siguientes opciones de la ruleta (bucle)", "Next reel options (loop)")
+                        on:mousedown=move |ev| ev.stop_propagation()
+                        on:touchstart=move |ev| ev.stop_propagation()
                         on:click=move |_| scroll_reel(2)
                     >
                         "›"
@@ -366,7 +436,7 @@ pub fn RollerStage() -> impl IntoView {
                                         >
                                             {match img_url {
                                                 Some(src) => view! {
-                                                    <img src=src alt=cname.clone() loading=img_loading decoding="async" />
+                                                    <img src=src alt=cname.clone() loading=img_loading decoding="async" draggable="false" />
                                                 }.into_any(),
                                                 None => view! {
                                                     <div class="reel-card-monogram">{badge}</div>

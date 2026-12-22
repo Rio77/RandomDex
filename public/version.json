@@ -1,7 +1,7 @@
 {
-  "versionCode": 210,
-  "versionName": "2.4.0",
+  "versionCode": 211,
+  "versionName": "2.4.1",
   "apkUrl": "https://github.com/Rio77/RandomDex/releases/latest/download/RandomDex-V2.apk",
-  "notesEs": "Catálogos automáticos por fecha (updated_at), perfiles del Reference Book en Digimon, caché offline opcional de imágenes (WebP) y mejoras táctiles.",
-  "notesEn": "Automatic delta catalog updates (updated_at), Digimon Reference Book profiles, optional offline WebP image cache, and touch UI fixes."
+  "notesEs": "Flechas de ruleta más compactas pegadas a los bordes y soporte para arrastrar la ruleta con mouse en escritorio.",
+  "notesEn": "Compact edge-flush roulette arrows and desktop mouse drag scrolling for the roulette reel."
 }

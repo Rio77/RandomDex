@@ -662,18 +662,28 @@ a:focus-visible {
   border-bottom: 10px solid #facc15;
 }
 
+.reel-viewport.can-drag {
+  cursor: grab;
+}
+
+.reel-viewport.dragging,
+.reel-viewport.dragging .reel-card {
+  cursor: grabbing;
+}
+
 .reel-nav {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
   z-index: 5;
-  width: 32px;
-  height: 56px;
-  border-radius: 8px;
+  width: 22px;
+  height: 42px;
+  padding: 0;
+  border-radius: 6px;
   border: 1px solid var(--border-strong);
   background: rgba(14, 19, 31, 0.88);
   color: var(--text-main);
-  font-size: 1.5rem;
+  font-size: 1.15rem;
   line-height: 1;
   display: flex;
   align-items: center;
@@ -687,8 +697,17 @@ a:focus-visible {
   background: rgba(56, 189, 248, 0.2);
 }
 
-.reel-nav-left { left: 8px; }
-.reel-nav-right { right: 8px; }
+.reel-nav-left {
+  left: 0;
+  border-left: none;
+  border-radius: 0 7px 7px 0;
+}
+
+.reel-nav-right {
+  right: 0;
+  border-right: none;
+  border-radius: 7px 0 0 7px;
+}
 
 .reel-track {
   position: absolute;
@@ -2184,9 +2203,9 @@ a:focus-visible {
     height: 118px;
   }
   .reel-nav {
-    width: 28px;
-    height: 46px;
-    font-size: 1.3rem;
+    width: 20px;
+    height: 36px;
+    font-size: 1.05rem;
   }
   .inspector-card {
     padding: 14px;
