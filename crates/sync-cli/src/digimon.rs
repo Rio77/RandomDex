@@ -181,6 +181,125 @@ fn strip_refs_and_templates(input: &str) -> String {
     re_html_tag().replace_all(&s, "").into_owned()
 }
 
+fn unwrap_inline_profile_templates(input: &str) -> String {
+    let chars: Vec<char> = input.chars().collect();
+    let mut out = String::with_capacity(input.len());
+    let mut i = 0;
+
+    while i < chars.len() {
+        if i + 1 < chars.len() && chars[i] == '{' && chars[i + 1] == '{' {
+            let start = i + 2;
+            let mut depth = 1usize;
+            let mut j = start;
+            while j < chars.len() {
+                if j + 1 < chars.len() && chars[j] == '{' && chars[j + 1] == '{' {
+                    depth += 1;
+                    j += 2;
+                    continue;
+                }
+                if j + 1 < chars.len() && chars[j] == '}' && chars[j + 1] == '}' {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                    j += 2;
+                    continue;
+                }
+                j += 1;
+            }
+            if depth == 0 {
+                let inner: String = chars[start..j].iter().collect();
+                let mut parts: Vec<String> = Vec::new();
+                let mut cur = String::new();
+                let mut bd = 0usize;
+                let mut kd = 0usize;
+                let inner_chars: Vec<char> = inner.chars().collect();
+                let mut p = 0;
+                while p < inner_chars.len() {
+                    if p + 1 < inner_chars.len() && inner_chars[p] == '{' && inner_chars[p + 1] == '{' {
+                        bd += 1;
+                        cur.push_str("{{");
+                        p += 2;
+                        continue;
+                    }
+                    if bd > 0 && p + 1 < inner_chars.len() && inner_chars[p] == '}' && inner_chars[p + 1] == '}' {
+                        bd -= 1;
+                        cur.push_str("}}");
+                        p += 2;
+                        continue;
+                    }
+                    if p + 1 < inner_chars.len() && inner_chars[p] == '[' && inner_chars[p + 1] == '[' {
+                        kd += 1;
+                        cur.push_str("[[");
+                        p += 2;
+                        continue;
+                    }
+                    if kd > 0 && p + 1 < inner_chars.len() && inner_chars[p] == ']' && inner_chars[p + 1] == ']' {
+                        kd -= 1;
+                        cur.push_str("]]");
+                        p += 2;
+                        continue;
+                    }
+                    if inner_chars[p] == '|' && bd == 0 && kd == 0 {
+                        parts.push(std::mem::take(&mut cur));
+                        p += 1;
+                        continue;
+                    }
+                    cur.push(inner_chars[p]);
+                    p += 1;
+                }
+                parts.push(cur);
+
+                let tname = parts
+                    .first()
+                    .map(|s| s.trim().to_lowercase())
+                    .unwrap_or_default();
+                let positional: Vec<&str> = parts
+                    .iter()
+                    .skip(1)
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty() && !s.contains('='))
+                    .collect();
+
+                match tname.as_str() {
+                    "br" => out.push(' '),
+                    "at" | "eqo" | "fgm" => {
+                        if let Some(val) = positional.first() {
+                            out.push_str(val);
+                        }
+                    }
+                    "w" => {
+                        if let Some(val) = positional.get(1).or_else(|| positional.first()) {
+                            out.push_str(val);
+                        }
+                    }
+                    _ => {}
+                }
+                i = j + 2;
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+fn clean_profile_text(raw: &str) -> String {
+    let no_comments = re_html_comment().replace_all(raw, "");
+    let no_refs = re_ref_pair().replace_all(&no_comments, "");
+    let no_refs = re_ref_self().replace_all(&no_refs, "");
+    let unwrapped = unwrap_inline_profile_templates(&no_refs);
+    let spaced_br = unwrapped
+        .replace("<br/>", " ")
+        .replace("<br />", " ")
+        .replace("<br>", " ")
+        .replace("<BR/>", " ")
+        .replace("<BR />", " ")
+        .replace("<BR>", " ");
+    strip_wiki_markup(&spaced_br)
+}
+
 fn strip_wiki_markup(input: &str) -> String {
     let cleaned = strip_refs_and_templates(input);
     let unlinked = re_wikilink().replace_all(&cleaned, |caps: &regex::Captures| {
@@ -522,8 +641,18 @@ fn parse_page_value(page: &Value) -> Option<ParsedDigimon> {
         }
     }
 
-    let profile = params.get("pe").and_then(|pe| {
-        let clean = strip_wiki_markup(pe);
+    let profile = [
+        "pe", "e", "pe1a", "pe1", "e1a", "e1", "pe2a", "pe2", "e2a", "e2", "pe3a", "pe3", "e3a",
+        "e3", "pe1b", "pe4", "e4", "pe5", "e5",
+    ]
+    .into_iter()
+    .find_map(|key| {
+        let raw = params.get(key)?;
+        let raw_trim = raw.trim();
+        if raw_trim.to_lowercase().starts_with("{{sameprofile") {
+            return None;
+        }
+        let clean = clean_profile_text(raw_trim);
         let trimmed = clean.trim();
         if trimmed.chars().count() < 12 {
             None
